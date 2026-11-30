@@ -18,6 +18,9 @@ interface BatchResponse {
   success: boolean;
   batch_call_id?: string;
   total_contacts?: number;
+  /** Contactos que el server sacó por no interés reciente (lista negra temporal del cliente). */
+  excluded_count?: number;
+  excluded?: { phone: string; last_call_at: string; blocked_until: string; end_reason: string }[];
   error?: string;
   data?: any;
 }
@@ -503,18 +506,18 @@ export function BatchCallingTab({ apiKeys, workspaceNameByApiKey }: BatchCalling
     setMessageType('ok');
   }
 
-  async function sendBatch(batchId: string): Promise<boolean> {
+  async function sendBatch(batchId: string): Promise<BatchResponse | null> {
     const target = batches.find((b) => b.id === batchId);
-    if (!target || !BASE_URL) return false;
+    if (!target || !BASE_URL) return null;
     if (!target.config.apiKey.trim() || !target.config.fromNumber.trim() || !target.config.agentId.trim()) {
       setBatches((prev) =>
         prev.map((b) => (b.id === batchId ? { ...b, status: 'error', error: 'API Key, From Number y Agent ID son obligatorios.' } : b)),
       );
-      return false;
+      return null;
     }
     if (target.contactsCount === 0) {
       setBatches((prev) => prev.map((b) => (b.id === batchId ? { ...b, status: 'error', error: 'Esta campaña no tiene contactos.' } : b)));
-      return false;
+      return null;
     }
 
     setBatches((prev) => prev.map((b) => (b.id === batchId ? { ...b, status: 'sending', error: null, response: null } : b)));
@@ -559,12 +562,12 @@ export function BatchCallingTab({ apiKeys, workspaceNameByApiKey }: BatchCalling
       const data: BatchResponse = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || `Error ${response.status}`);
       setBatches((prev) => prev.map((b) => (b.id === batchId ? { ...b, status: 'success', response: data, error: null } : b)));
-      return true;
+      return data;
     } catch (err: any) {
       setBatches((prev) =>
         prev.map((b) => (b.id === batchId ? { ...b, status: 'error', error: err?.message || 'Error al crear la campaña' } : b)),
       );
-      return false;
+      return null;
     }
   }
 
@@ -580,17 +583,21 @@ export function BatchCallingTab({ apiKeys, workspaceNameByApiKey }: BatchCalling
     let ok = 0;
     let fail = 0;
     let sentContactsInRun = 0;
+    let excludedInRun = 0;
     for (const batch of batches) {
       const sent = await sendBatch(batch.id);
       if (sent) {
         ok++;
-        sentContactsInRun += batch.contactsCount;
+        sentContactsInRun += sent.total_contacts ?? batch.contactsCount;
+        excludedInRun += sent.excluded_count ?? 0;
       } else fail++;
     }
     setSendingAll(false);
     const omitted = skippedRows + invalidRows;
     setMessage(
-      `Proceso finalizado. Batches OK: ${ok}, fallidos: ${fail}. Contactos enviados: ${sentContactsInRun}/${sourceRows.length}. Omitidos: ${omitted}.`,
+      `Proceso finalizado. Batches OK: ${ok}, fallidos: ${fail}. Contactos enviados: ${sentContactsInRun}/${sourceRows.length}. Omitidos: ${omitted}.${
+        excludedInRun > 0 ? ` Excluidos por no interesados recientes: ${excludedInRun}.` : ''
+      }`,
     );
     setMessageType(fail > 0 ? 'error' : 'ok');
   }
@@ -887,6 +894,21 @@ export function BatchCallingTab({ apiKeys, workspaceNameByApiKey }: BatchCalling
                       <p>
                         Se cargaron <strong>{batch.response.total_contacts ?? batch.contactsCount}</strong> contactos.
                       </p>
+                      {(batch.response.excluded_count ?? 0) > 0 && (
+                        <details className="text-amber-800">
+                          <summary className="cursor-pointer">
+                            Se excluyeron <strong>{batch.response.excluded_count}</strong> contactos que no estaban
+                            interesados en una llamada reciente.
+                          </summary>
+                          <ul className="mt-1 max-h-40 overflow-y-auto text-xs space-y-0.5">
+                            {batch.response.excluded?.map((e) => (
+                              <li key={e.phone}>
+                                {e.phone} · bloqueado hasta {new Date(e.blocked_until).toLocaleDateString('es-ES')}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
                       {batch.response.data?.name && (
                         <p>
                           Campaña: <strong>{batch.response.data.name}</strong>
