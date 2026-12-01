@@ -897,13 +897,13 @@ export function BatchCallingTab({ apiKeys, workspaceNameByApiKey }: BatchCalling
                       {(batch.response.excluded_count ?? 0) > 0 && (
                         <details className="text-amber-800">
                           <summary className="cursor-pointer">
-                            Se excluyeron <strong>{batch.response.excluded_count}</strong> contactos que no estaban
-                            interesados en una llamada reciente.
+                            Se excluyeron <strong>{batch.response.excluded_count}</strong> contactos en cuarentena por el
+                            resultado de una llamada reciente.
                           </summary>
                           <ul className="mt-1 max-h-40 overflow-y-auto text-xs space-y-0.5">
                             {batch.response.excluded?.map((e) => (
                               <li key={e.phone}>
-                                {e.phone} · bloqueado hasta {new Date(e.blocked_until).toLocaleDateString('es-ES')}
+                                {e.phone}{e.end_reason ? ` · ${e.end_reason.replace(/_/g, ' ')}` : ''} · bloqueado hasta {new Date(e.blocked_until).toLocaleDateString('es-ES')}
                               </li>
                             ))}
                           </ul>
