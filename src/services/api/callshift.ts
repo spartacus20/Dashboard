@@ -62,7 +62,10 @@ export interface CallshiftContactInput {
 export interface SkippedContact {
   index: number;
   phone_number: string | null;
-  reason: 'telefono_invalido' | 'no_llamar' | 'duplicado' | 'metadata_no_es_objeto';
+  reason: 'telefono_invalido' | 'no_llamar' | 'duplicado' | 'metadata_no_es_objeto' | 'cuarentena';
+  /** Solo en 'cuarentena': tipificación de la llamada que lo bloquea y hasta cuándo. */
+  end_reason?: string;
+  blocked_until?: string;
 }
 
 export interface LaunchResult {
