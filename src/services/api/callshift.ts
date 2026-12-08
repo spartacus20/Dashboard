@@ -40,6 +40,10 @@ export interface CallshiftCampaign {
   phone_id: string | null;
   phone_number: string | null;
   metrics: { totalCalls: number; reached: number; callsCompleted: number } | null;
+  /** Llamadas que quedan en cola (READY + IN_PROGRESS + SCHEDULED). null = no se pudo leer. */
+  queued: number | null;
+  /** Cuándo empezó a llamar: activación desde el Dashboard o primera carga en CallShift. */
+  launched_at: string | null;
   scheduled_at: string | null;
   schedule_error: string | null;
   contacts_total: number | null;
