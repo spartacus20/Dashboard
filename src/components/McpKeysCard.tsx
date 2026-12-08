@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Bot, Check, Copy, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Bot, ChevronDown, ChevronUp, HelpCircle, Plus, Trash2 } from "lucide-react";
 import {
   CreatedMcpKey,
-  MCP_URL,
   McpKey,
   McpScope,
   createMcpKey,
@@ -12,6 +11,7 @@ import {
 } from "../services/api/mcpKeys";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import { CopyField, McpConnectGuide } from "./McpConnectGuide";
 
 // Keys para conectar un agente de IA (Claude) con la cuenta, vía MCP.
 
@@ -50,30 +50,6 @@ function estadoDe(key: McpKey): { texto: string; clase: string } {
 
 const permisoCorto = (scope: McpScope) => PERMISOS.find((p) => p.scope === scope)?.titulo ?? scope;
 
-function CopyField({ value, label }: { value: string; label: string }) {
-  const [copiado, setCopiado] = useState(false);
-  const copiar = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopiado(true);
-      toast.success(`${label} copiado`);
-      window.setTimeout(() => setCopiado(false), 2000);
-    } catch {
-      toast.error("No se pudo copiar. Seleccionalo y copialo a mano.");
-    }
-  };
-  return (
-    <div className="flex items-center gap-2">
-      <code className="flex-1 min-w-0 truncate rounded border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-800">
-        {value}
-      </code>
-      <Button type="button" variant="outline" onClick={() => void copiar()} className="shrink-0" title={`Copiar ${label}`}>
-        {copiado ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-      </Button>
-    </div>
-  );
-}
-
 export function McpKeysCard() {
   const [keys, setKeys] = useState<McpKey[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,11 +63,16 @@ export function McpKeysCard() {
 
   // La key recién creada: se muestra UNA sola vez (el backend guarda solo su hash).
   const [nueva, setNueva] = useState<CreatedMcpKey | null>(null);
+  // Paso a paso para conectar Claude: abierto de entrada si todavía no hay keys.
+  const [showGuide, setShowGuide] = useState(false);
+  const guideTouched = useRef(false); // si el usuario lo abrió/cerró, no se lo cambia solo
 
   const cargar = useCallback(async () => {
     setLoading(true);
     try {
-      setKeys(await listMcpKeys());
+      const list = await listMcpKeys();
+      setKeys(list);
+      if (!guideTouched.current) setShowGuide(list.length === 0);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Error al cargar las keys");
     } finally {
@@ -162,13 +143,36 @@ export function McpKeysCard() {
               si le das permiso, lance y gestione campañas. Cada key solo accede a los datos de tu cuenta.
             </p>
           </div>
-          {!showForm && (
-            <Button onClick={() => setShowForm(true)} className="bg-[#05163b] hover:bg-[#0a2456] text-white shrink-0">
-              <Plus className="w-4 h-4 mr-1" />
-              Nueva key
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                guideTouched.current = true;
+                setShowGuide((v) => !v);
+              }}
+              className="text-slate-700"
+            >
+              <HelpCircle className="w-4 h-4 mr-1" />
+              ¿Cómo conecto Claude?
+              {showGuide ? <ChevronUp className="w-4 h-4 ml-1" /> : <ChevronDown className="w-4 h-4 ml-1" />}
             </Button>
-          )}
+            {!showForm && (
+              <Button onClick={() => setShowForm(true)} className="bg-[#05163b] hover:bg-[#0a2456] text-white">
+                <Plus className="w-4 h-4 mr-1" />
+                Nueva key
+              </Button>
+            )}
+          </div>
         </div>
+
+        {/* Paso a paso (sin key: con TU_KEY de ejemplo) */}
+        {showGuide && !nueva && (
+          <div className="mx-6 mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4">
+            <h3 className="mb-3 text-sm font-semibold text-slate-900">Conectar Claude con tu cuenta</h3>
+            <McpConnectGuide />
+          </div>
+        )}
 
         {/* Key recién creada + cómo conectarla */}
         {nueva && (
@@ -184,30 +188,9 @@ export function McpKeysCard() {
                 </div>
                 <CopyField value={nueva.key} label="Key" />
 
-                <div className="rounded-md border border-amber-200 bg-white/70 p-3 text-xs text-slate-700 space-y-3">
-                  <div>
-                    <p className="font-semibold text-slate-800">En Claude (web o escritorio)</p>
-                    <ol className="mt-1 list-decimal pl-4 space-y-0.5">
-                      <li>Configuración → Conectores → Agregar conector personalizado.</li>
-                      <li>Pegá esta URL:</li>
-                    </ol>
-                    <div className="mt-1.5"><CopyField value={MCP_URL} label="URL" /></div>
-                    <ol className="mt-1.5 list-decimal pl-4 space-y-0.5" start={3}>
-                      <li>
-                        En autenticación elegí <strong>API key</strong>, enviada como{" "}
-                        <code className="font-mono">Authorization: Bearer</code>, y pegá la key.
-                      </li>
-                    </ol>
-                  </div>
-                  <div>
-                    <p className="font-semibold text-slate-800">En Claude Code</p>
-                    <div className="mt-1.5">
-                      <CopyField
-                        value={`claude mcp add --transport http umindsai ${MCP_URL} --header "Authorization: Bearer ${nueva.key}"`}
-                        label="Comando"
-                      />
-                    </div>
-                  </div>
+                <div className="rounded-md border border-amber-200 bg-white p-3">
+                  <p className="mb-3 text-sm font-semibold text-slate-900">Ahora conectala en Claude</p>
+                  <McpConnectGuide apiKey={nueva.key} />
                 </div>
 
                 <button onClick={() => setNueva(null)} className="text-xs font-medium text-amber-900 underline">
