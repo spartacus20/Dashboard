@@ -127,6 +127,17 @@ export interface CreateBatchCampaignPayload {
   retry_delay_busy?: number | null;
 }
 
+// Contactos que el backend sacó antes de crear la campaña: en "no llamar" o en
+// cuarentena por el resultado de una llamada reciente.
+export type ExcludedReason = 'no_llamar' | 'cuarentena';
+
+export interface CreateBatchCampaignResult {
+  batch_id: string;
+  total_tasks: number;
+  excluded_count?: number;
+  excluded_by_reason?: Partial<Record<ExcludedReason, number>>;
+}
+
 export interface WorkspaceConcurrency {
   current: number;
   limit: number;
@@ -179,7 +190,7 @@ export function fetchBatchCampaigns(
 export function createBatchCampaign(
   clientId: string,
   payload: CreateBatchCampaignPayload
-): Promise<{ batch_id: string; total_tasks: number }> {
+): Promise<CreateBatchCampaignResult> {
   return request(`${clientId}/batches`, {
     method: 'POST',
     body: JSON.stringify(payload),

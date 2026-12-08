@@ -20,7 +20,8 @@ interface BatchResponse {
   total_contacts?: number;
   /** Contactos que el server sacó por no interés reciente (lista negra temporal del cliente). */
   excluded_count?: number;
-  excluded?: { phone: string; last_call_at: string; blocked_until: string; end_reason: string }[];
+  // reason: 'no_llamar' (lista "no llamar") | 'cuarentena' (llamada reciente; trae end_reason y blocked_until)
+  excluded?: { phone: string; reason?: 'no_llamar' | 'cuarentena'; blocked_until?: string; end_reason?: string }[];
   error?: string;
   data?: any;
 }
@@ -596,7 +597,7 @@ export function BatchCallingTab({ apiKeys, workspaceNameByApiKey }: BatchCalling
     const omitted = skippedRows + invalidRows;
     setMessage(
       `Proceso finalizado. Batches OK: ${ok}, fallidos: ${fail}. Contactos enviados: ${sentContactsInRun}/${sourceRows.length}. Omitidos: ${omitted}.${
-        excludedInRun > 0 ? ` Excluidos por no interesados recientes: ${excludedInRun}.` : ''
+        excludedInRun > 0 ? ` Excluidos por "no llamar" o cuarentena: ${excludedInRun}.` : ''
       }`,
     );
     setMessageType(fail > 0 ? 'error' : 'ok');
@@ -897,13 +898,18 @@ export function BatchCallingTab({ apiKeys, workspaceNameByApiKey }: BatchCalling
                       {(batch.response.excluded_count ?? 0) > 0 && (
                         <details className="text-amber-800">
                           <summary className="cursor-pointer">
-                            Se excluyeron <strong>{batch.response.excluded_count}</strong> contactos en cuarentena por el
-                            resultado de una llamada reciente.
+                            Se excluyeron <strong>{batch.response.excluded_count}</strong> contactos que están en
+                            "no llamar" o en cuarentena por el resultado de una llamada reciente.
                           </summary>
                           <ul className="mt-1 max-h-40 overflow-y-auto text-xs space-y-0.5">
                             {batch.response.excluded?.map((e) => (
                               <li key={e.phone}>
-                                {e.phone}{e.end_reason ? ` · ${e.end_reason.replace(/_/g, ' ')}` : ''} · bloqueado hasta {new Date(e.blocked_until).toLocaleDateString('es-ES')}
+                                {e.phone} ·{' '}
+                                {e.reason === 'no_llamar'
+                                  ? 'en "no llamar"'
+                                  : `${e.end_reason ? `${e.end_reason.replace(/_/g, ' ')} · ` : ''}bloqueado hasta ${
+                                      e.blocked_until ? new Date(e.blocked_until).toLocaleDateString('es-ES') : '—'
+                                    }`}
                               </li>
                             ))}
                           </ul>

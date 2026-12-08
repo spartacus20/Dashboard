@@ -16,7 +16,7 @@ import {
 
 // Nueva campaña de CallShift desde CSV. El CSV se parsea en el navegador para que el
 // usuario vea qué se va a llamar antes de lanzar; el backend vuelve a validar todo
-// (E.164, lista "no llamar", duplicados) y devuelve los descartados con su motivo.
+// (E.164, lista "no llamar", duplicados, cuarentena) y devuelve los descartados con su motivo.
 
 const MAX_CONTACTS = 10000;
 
@@ -25,6 +25,7 @@ const SKIP_REASON: Record<SkippedContact['reason'], string> = {
   no_llamar: 'en la lista "no llamar"',
   duplicado: 'duplicado',
   metadata_no_es_objeto: 'datos extra inválidos',
+  cuarentena: 'en cuarentena por una llamada reciente',
 };
 
 type Mode = 'now' | 'schedule' | 'draft';

@@ -184,7 +184,13 @@ export function CreateBatchCampaignModal({ clientId, workspaces, syncing, onSync
           retry_delay_no_answer: p.retriesOn ? minutes(p.delayNoAnswerMin) : null,
           retry_delay_busy: p.retriesOn ? minutes(p.delayBusyMin) : null,
         });
-        updatePart(p.id, { status: 'success', batchId: res.batch_id, errorMsg: undefined });
+        updatePart(p.id, {
+          status: 'success',
+          batchId: res.batch_id,
+          errorMsg: undefined,
+          excludedCount: res.excluded_count ?? 0,
+          excludedByReason: res.excluded_by_reason,
+        });
       } catch (err) {
         updatePart(p.id, { status: 'error', errorMsg: err instanceof Error ? err.message : 'Error al crear la campaña' });
       }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Calendar, Globe, KeyRound, Lock, Mail, User } from "lucide-react";
+import { Bot, Calendar, Globe, KeyRound, Lock, Mail, User } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import {
   getAccountCreatedAt,
@@ -16,6 +16,7 @@ import {
 import { fetchAccountProfile, updateMyTimezone, updateProfileName } from "../services/api/account";
 import { timezoneOptionsWithDetected } from "../lib/timezones";
 import { ApiTokensCard } from "../components/ApiTokensCard";
+import { McpKeysCard } from "../components/McpKeysCard";
 import { CreditsCard } from "../components/CreditsCard";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -31,7 +32,7 @@ function formatAccountDate(dateString: string | null): string {
   });
 }
 
-type ConfigTab = "cuenta" | "tokens";
+type ConfigTab = "cuenta" | "tokens" | "agentes";
 
 export function Configuracion() {
   const [activeTab, setActiveTab] = useState<ConfigTab>("cuenta");
@@ -213,7 +214,9 @@ export function Configuracion() {
       <p className="text-slate-600 mb-6">
         {activeTab === "cuenta"
           ? "Gestiona los datos básicos de tu cuenta."
-          : "Genera tokens para leer tus datos desde otro sistema."}
+          : activeTab === "tokens"
+            ? "Genera tokens para leer tus datos desde otro sistema."
+            : "Conectá un agente de IA, como Claude, para que trabaje con tu cuenta."}
       </p>
 
       {/* Pestañas */}
@@ -239,6 +242,17 @@ export function Configuracion() {
         >
           <KeyRound className="w-5 h-5" />
           Tokens de API
+        </button>
+        <button
+          onClick={() => setActiveTab("agentes")}
+          className={`flex items-center gap-2 px-6 py-3 font-medium transition-colors ${
+            activeTab === "agentes"
+              ? "text-blue-600 border-b-2 border-blue-600"
+              : "text-slate-600 hover:text-slate-800"
+          }`}
+        >
+          <Bot className="w-5 h-5" />
+          Agentes de IA
         </button>
       </div>
 
@@ -457,6 +471,7 @@ export function Configuracion() {
       )}
 
       {activeTab === "tokens" && <ApiTokensCard />}
+      {activeTab === "agentes" && <McpKeysCard />}
     </div>
   );
 }

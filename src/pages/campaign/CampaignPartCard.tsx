@@ -10,6 +10,15 @@ import { CampaignPart, canCreatePart, DAYS, PartStatus } from './campaignParts';
 const label = 'block text-sm font-medium text-slate-700 mb-1';
 const input = 'w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500';
 
+// "3 en no llamar, 2 en cuarentena por una llamada reciente"
+function excludedDetail(part: CampaignPart): string {
+  const by = part.excludedByReason ?? {};
+  const out: string[] = [];
+  if (by.no_llamar) out.push(`${by.no_llamar.toLocaleString('es')} en "no llamar"`);
+  if (by.cuarentena) out.push(`${by.cuarentena.toLocaleString('es')} en cuarentena por una llamada reciente`);
+  return out.join(', ') || 'en "no llamar" o en cuarentena';
+}
+
 function StatusBadge({ status }: { status: PartStatus }) {
   if (status === 'creating') {
     return (
@@ -129,12 +138,26 @@ export function CampaignPartCard({
               <AlertCircle className="w-3 h-3" /> Faltan datos
             </span>
           )}
+          {part.status === 'success' && !!part.excludedCount && (
+            <span
+              className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full"
+              title={excludedDetail(part)}
+            >
+              <AlertCircle className="w-3 h-3" /> {part.excludedCount.toLocaleString('es')} excluidos
+            </span>
+          )}
           <StatusBadge status={part.status} />
         </span>
       </button>
 
       {expanded && (
         <fieldset disabled={disabled} className="p-4 space-y-4 disabled:opacity-60">
+          {part.status === 'success' && !!part.excludedCount && (
+            <div className="p-2.5 flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-xs">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              No se van a llamar {part.excludedCount.toLocaleString('es')} contactos: {excludedDetail(part)}.
+            </div>
+          )}
           {part.status === 'error' && part.errorMsg && (
             <div className="p-2.5 flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs">
               <AlertCircle className="w-4 h-4 flex-shrink-0" /> {part.errorMsg}
