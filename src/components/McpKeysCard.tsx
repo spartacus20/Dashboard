@@ -158,8 +158,8 @@ export function McpKeysCard() {
               Agentes de IA
             </h2>
             <p className="text-sm text-slate-500 mt-1 max-w-2xl">
-              Conectá Claude con tu cuenta para que consulte tus campañas, llamadas y métricas, o valide listas de leads.
-              Cada key solo accede a los datos de tu cuenta y con los permisos que elijas.
+              Conectá Claude con tu cuenta para que consulte tus campañas, llamadas y métricas, valide listas de leads y,
+              si le das permiso, lance y gestione campañas. Cada key solo accede a los datos de tu cuenta.
             </p>
           </div>
           {!showForm && (
@@ -262,8 +262,8 @@ export function McpKeysCard() {
                 })}
               </div>
               <p className="text-xs text-slate-500">
-                Por ahora el agente puede consultar y validar. Las acciones (lanzar campañas, cargar leads) se habilitan en
-                una próxima versión para las keys que tengan esos permisos, y siempre piden tu confirmación antes de llamar.
+                Antes de cualquier acción el agente te muestra un resumen (a quiénes llama, cuántos se descartan y por qué) y
+                espera tu confirmación. Nada se ejecuta sin tu OK.
               </p>
             </div>
 

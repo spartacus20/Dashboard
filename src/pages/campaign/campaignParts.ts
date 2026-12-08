@@ -30,6 +30,9 @@ export interface CampaignPart {
   status: PartStatus;
   batchId?: string;
   errorMsg?: string;
+  // Tras crearla: contactos que el backend sacó por "no llamar" / cuarentena
+  excludedCount?: number;
+  excludedByReason?: Partial<Record<'no_llamar' | 'cuarentena', number>>;
 }
 
 export const DAYS: { id: string; label: string }[] = [
