@@ -649,6 +649,17 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   const [durationMinutes, setDurationMinutes] = React.useState<string>('');
   // Valor derivado para mantener compatibilidad con todos los checks de "filtro activo"
   const durationFilter = (durationOperator && durationMinutes.trim()) ? `${durationOperator}:${durationMinutes}` : null;
+  // Filtro de duración: operador (gt/lt/eq) + minutos → rango en ms para el backend.
+  // Lo usan la tabla y el export, para que los dos filtren igual.
+  const durationParams = (): { min_duration_ms?: number; max_duration_ms?: number } => {
+    if (!durationOperator || !durationMinutes.trim()) return {};
+    const ms = Math.round(parseFloat(durationMinutes) * 60_000);
+    if (isNaN(ms) || ms < 0) return {};
+    if (durationOperator === 'gt') return { min_duration_ms: ms };
+    if (durationOperator === 'lt') return { max_duration_ms: ms };
+    // Igualdad: tolerancia ±10 s
+    return { min_duration_ms: Math.max(0, ms - 10_000), max_duration_ms: ms + 10_000 };
+  };
   const [statusFilter, setStatusFilter] = React.useState<string | null>('efectiva');
   const [phoneNumberFilter, setPhoneNumberFilter] = React.useState<string>('');
   const [sortOrderFilter, setSortOrderFilter] = React.useState<'ASC' | 'DESC'>('DESC');
@@ -1634,6 +1645,11 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       if (appliedDatabaseFilter && appliedDatabaseFilter.trim()) {
         params.bdd = appliedDatabaseFilter.trim();
       }
+
+      // El resto de los filtros de la tabla: sin esto el export traía todo el rango
+      if (agentIdFilter) params.agent_id = agentIdFilter;
+      if (searchTerm && searchTerm.trim()) params.call_id = searchTerm.trim();
+      Object.assign(params, durationParams());
       
       if (startISO) params.fecha_inicio = startISO;
       if (endISO) params.fecha_fin = endISO;
@@ -1837,21 +1853,8 @@ export function Recordings({ onNavigate }: RecordingsProps) {
         // console.log('🔍 Filtro de base de datos aplicado:', appliedDatabaseFilter.trim());
       }
       
-      // Filtro de duración: operator (gt/lt/eq) + minutos → ms para el backend
-      if (durationOperator && durationMinutes.trim()) {
-        const ms = Math.round(parseFloat(durationMinutes) * 60_000);
-        if (!isNaN(ms) && ms >= 0) {
-          if (durationOperator === 'gt') {
-            params.min_duration_ms = ms;
-          } else if (durationOperator === 'lt') {
-            params.max_duration_ms = ms;
-          } else if (durationOperator === 'eq') {
-            // Tolerancia ±10 s para igualdad exacta
-            params.min_duration_ms = Math.max(0, ms - 10_000);
-            params.max_duration_ms = ms + 10_000;
-          }
-        }
-      }
+      // Filtro de duración (rango en ms)
+      Object.assign(params, durationParams());
 
       // Buscar por call_id (parcial, server-side)
       if (searchTerm && searchTerm.trim()) {
@@ -1958,21 +1961,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
             if (appliedDatabaseFilter && appliedDatabaseFilter.trim()) {
               params.bdd = appliedDatabaseFilter.trim();
             }
-            if (durationFilter) {
-              if (durationOperator && durationMinutes.trim()) {
-                const ms = Math.round(parseFloat(durationMinutes) * 60_000);
-                if (!isNaN(ms) && ms >= 0) {
-                  if (durationOperator === 'gt') {
-                    params.min_duration_ms = ms;
-                  } else if (durationOperator === 'lt') {
-                    params.max_duration_ms = ms;
-                  } else if (durationOperator === 'eq') {
-                    params.min_duration_ms = Math.max(0, ms - 10_000);
-                    params.max_duration_ms = ms + 10_000;
-                  }
-                }
-              }
-            }
+            Object.assign(params, durationParams());
             
             const response = await listCalls(apiKey, params);
             allCalls.push(...response.calls);

@@ -549,6 +549,10 @@ export async function exportCallsWithColumns(
     tipo_vivienda?: string;
     end_reason?: string;
     bdd?: string;
+    agent_id?: string;
+    call_id?: string;
+    min_duration_ms?: number;
+    max_duration_ms?: number;
     sort_order?: 'ASC' | 'DESC';
     include_dynamic_variables?: boolean;
     include_post_call_analysis?: boolean;
