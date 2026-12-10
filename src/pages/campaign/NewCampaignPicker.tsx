@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Bot, ChevronRight, Loader2, Search, X } from 'lucide-react';
+import { AlertCircle, Bot, ChevronDown, ChevronRight, Folder, Loader2, Search, X } from 'lucide-react';
 import { fetchAgents } from '../../api';
+import { fetchAgentFolders, type AgentFoldersInfo } from '../../services/api/agentFolders';
 import type { CallshiftAgent, CallshiftPhone } from '../../services/api/callshift';
 import type { UseBatchWorkspacesResult } from '../../hooks/useBatchWorkspaces';
-import { AgentChoice, PROVIDER_BADGE, PROVIDER_LABEL, RetellRoute } from './unifiedCampaigns';
+import { AgentChoice, RetellRoute } from './unifiedCampaigns';
 
 // Primer paso de "Nueva campaña": elegir el agente entre TODOS los del cliente, de
 // cualquier proveedor. Según el agente elegido se abre el formulario de siempre:
@@ -11,17 +12,20 @@ import { AgentChoice, PROVIDER_BADGE, PROVIDER_LABEL, RetellRoute } from './unif
 //   - Retell + campañas programadas habilitadas → modal de campaña programada
 //   - Retell sin programadas → creación de lotes nativos
 // El picker no lanza nada: solo decide a qué formulario ir y con qué agente.
+// Al cliente se le muestra UNA lista de agentes ordenada por nombre, sin decir de qué
+// proveedor es cada uno (los grupos de abajo solo llevan carga/errores por origen).
+// Si el admin armó carpetas en el backoffice, la lista se muestra agrupada por carpeta
+// (en su orden) y lo que no está en ninguna va a "Otros agentes".
 
 interface PickerItem {
   key: string;
   choice: AgentChoice;
   disabled?: string; // motivo por el que no se puede elegir
+  detail?: string; // workspace, solo si hay varios (para distinguir agentes homónimos)
 }
 
 interface PickerGroup {
   key: string;
-  provider: 'callshift' | 'retell';
-  title: string;
   loading: boolean;
   error: string | null;
   items: PickerItem[];
@@ -52,6 +56,20 @@ export function NewCampaignPicker({
   onPick: (choice: AgentChoice) => void;
 }) {
   const [search, setSearch] = useState('');
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+
+  // Carpetas: si fallan, la lista queda plana (agrupar es opcional, no bloquea).
+  const [folderInfo, setFolderInfo] = useState<AgentFoldersInfo | null>(null);
+  const [foldersLoading, setFoldersLoading] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    setFoldersLoading(true);
+    fetchAgentFolders(clientId)
+      .then((info) => { if (alive) setFolderInfo(info); })
+      .catch(() => { if (alive) setFolderInfo(null); })
+      .finally(() => { if (alive) setFoldersLoading(false); });
+    return () => { alive = false; };
+  }, [clientId]);
 
   // Lotes nativos: agentes de cada workspace (una consulta por workspace).
   const [nativeAgents, setNativeAgents] = useState<Record<number, { loading: boolean; error: string | null; agents: { id: string; name: string }[] }>>({});
@@ -94,8 +112,6 @@ export function NewCampaignPicker({
       const noPhones = !callshift.loading && callshift.phones.length === 0;
       out.push({
         key: 'callshift',
-        provider: 'callshift',
-        title: PROVIDER_LABEL.callshift,
         loading: callshift.loading,
         error: callshift.error,
         items: callshift.agents.map((a) => ({
@@ -109,21 +125,18 @@ export function NewCampaignPicker({
       workspaces.forEach((w) => {
         out.push({
           key: `ws:${w.id}`,
-          provider: 'retell',
-          title: workspaces.length > 1 ? `${PROVIDER_LABEL.retell} · ${w.name}` : PROVIDER_LABEL.retell,
           loading: !w.agents?.length && batchWorkspaces.syncing,
           error: null,
           items: (w.agents ?? []).map((a) => ({
             key: `ws:${w.id}:${a.retell_agent_id}`,
             choice: { provider: 'retell', route: 'scheduled', workspaceId: w.id, agentId: a.retell_agent_id, agentName: a.name || a.retell_agent_id },
+            detail: workspaces.length > 1 ? w.name : undefined,
           })),
         });
       });
       if (!workspaces.length) {
         out.push({
           key: 'ws:none',
-          provider: 'retell',
-          title: PROVIDER_LABEL.retell,
           loading: batchWorkspaces.loading,
           error: batchWorkspaces.error,
           items: [],
@@ -134,15 +147,12 @@ export function NewCampaignPicker({
         const st = nativeAgents[i];
         out.push({
           key: `native:${i}`,
-          provider: 'retell',
-          title: nativeWorkspaceCount > 1
-            ? `${PROVIDER_LABEL.retell} · ${workspaceNameByIndex[i] || `Workspace ${i + 1}`}`
-            : PROVIDER_LABEL.retell,
           loading: !st || st.loading,
           error: st?.error ?? null,
           items: (st?.agents ?? []).map((a) => ({
             key: `native:${i}:${a.id}`,
             choice: { provider: 'retell', route: 'native', workspaceIndex: i, agentId: a.id, agentName: a.name },
+            detail: nativeWorkspaceCount > 1 ? workspaceNameByIndex[i] || `Workspace ${i + 1}` : undefined,
           })),
         });
       }
@@ -150,12 +160,74 @@ export function NewCampaignPicker({
     return out;
   }, [callshift, retellRoute, workspaces, batchWorkspaces.syncing, batchWorkspaces.loading, batchWorkspaces.error, nativeAgents, nativeWorkspaceCount, workspaceNameByIndex]);
 
+  // Una sola lista: elegibles primero, después por nombre.
+  const allItems = useMemo(
+    () =>
+      groups
+        .flatMap((g) => g.items)
+        .sort(
+          (a, b) =>
+            Number(Boolean(a.disabled)) - Number(Boolean(b.disabled)) ||
+            a.choice.agentName.localeCompare(b.choice.agentName, 'es', { sensitivity: 'base' }),
+        ),
+    [groups],
+  );
   const term = search.trim().toLowerCase();
-  const visibleGroups = groups
-    .map((g) => ({ ...g, items: term ? g.items.filter((i) => i.choice.agentName.toLowerCase().includes(term)) : g.items }))
-    .filter((g) => !term || g.items.length > 0 || g.loading);
-  const totalAgents = groups.reduce((n, g) => n + g.items.length, 0);
-  const anyLoading = groups.some((g) => g.loading);
+  const visibleItems = term ? allItems.filter((i) => i.choice.agentName.toLowerCase().includes(term)) : allItems;
+  const anyLoading = groups.some((g) => g.loading) || foldersLoading;
+
+  // Secciones por carpeta (solo las que tienen agentes visibles) + "Otros agentes".
+  const sections = useMemo(() => {
+    const folders = [...(folderInfo?.folders ?? [])].sort((a, b) => a.position - b.position);
+    if (!folders.length) return null;
+    const known = new Set(folders.map((f) => f.id));
+    const byFolder = new Map<string, PickerItem[]>();
+    const rest: PickerItem[] = [];
+    for (const item of visibleItems) {
+      const f = folderInfo?.assignments[item.choice.agentId];
+      if (f && known.has(f)) {
+        const list = byFolder.get(f) ?? [];
+        list.push(item);
+        byFolder.set(f, list);
+      } else {
+        rest.push(item);
+      }
+    }
+    const out = folders
+      .filter((f) => byFolder.has(f.id))
+      .map((f) => ({ key: f.id, title: f.name, items: byFolder.get(f.id) as PickerItem[] }));
+    if (rest.length) out.push({ key: '__otros', title: out.length ? 'Otros agentes' : '', items: rest });
+    return out;
+  }, [folderInfo, visibleItems]);
+
+  const toggleSection = (key: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  const renderItem = (item: PickerItem) => (
+    <button
+      key={item.key}
+      type="button"
+      disabled={Boolean(item.disabled)}
+      title={item.disabled}
+      onClick={() => onPick(item.choice)}
+      className="w-full flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 text-left hover:border-blue-400 hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-slate-200 transition-colors"
+    >
+      <Bot className="w-4 h-4 text-slate-400 shrink-0" />
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-medium text-slate-800 truncate">{item.choice.agentName}</span>
+        {item.detail && <span className="block text-xs text-slate-400 truncate">{item.detail}</span>}
+        {item.disabled && <span className="block text-xs text-slate-500">{item.disabled}</span>}
+      </span>
+      <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+    </button>
+  );
+  // El detalle técnico del error puede nombrar al proveedor: al cliente, mensaje genérico.
+  const loadErrors = groups.filter((g) => g.error).map((g) => g.error as string);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={onClose}>
@@ -183,7 +255,7 @@ export function NewCampaignPicker({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 pb-6 space-y-5">
+        <div className="flex-1 overflow-y-auto px-6 pb-6 space-y-3">
           {retellBlockedReason && (
             <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
               <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
@@ -191,39 +263,54 @@ export function NewCampaignPicker({
             </div>
           )}
 
-          {visibleGroups.map((g) => (
-            <div key={g.key}>
-              <div className="mb-2 flex items-center gap-2">
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${PROVIDER_BADGE[g.provider]}`}>{g.title}</span>
-                {g.loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" />}
-              </div>
-              {g.error && <p className="text-sm text-red-600">{g.error}</p>}
-              {!g.loading && !g.error && g.items.length === 0 && (
-                <p className="text-sm text-slate-400">{term ? 'Ningún agente coincide.' : 'No hay agentes.'}</p>
-              )}
-              <div className="space-y-1.5">
-                {g.items.map((item) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    disabled={Boolean(item.disabled)}
-                    title={item.disabled}
-                    onClick={() => onPick(item.choice)}
-                    className="w-full flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 text-left hover:border-blue-400 hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-slate-200 transition-colors"
-                  >
-                    <Bot className="w-4 h-4 text-slate-400 shrink-0" />
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-medium text-slate-800 truncate">{item.choice.agentName}</span>
-                      {item.disabled && <span className="block text-xs text-slate-500">{item.disabled}</span>}
-                    </span>
-                    <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
-                  </button>
-                ))}
-              </div>
+          {loadErrors.length > 0 && (
+            <div
+              className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+              title={loadErrors.join('\n')}
+            >
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+              No se pudieron cargar algunos agentes. Cerrá y volvé a abrir para reintentar.
             </div>
+          )}
+
+          {!foldersLoading && (sections ? (
+            sections.map((sec) => {
+              // Con búsqueda activa se muestran todas abiertas.
+              const open = Boolean(term) || !collapsed.has(sec.key);
+              return (
+                <div key={sec.key}>
+                  {sec.title && (
+                    <button
+                      type="button"
+                      onClick={() => toggleSection(sec.key)}
+                      className="mb-1.5 flex w-full items-center gap-2 rounded-md px-1 py-1 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 hover:text-slate-700"
+                    >
+                      {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                      <Folder className="w-3.5 h-3.5" />
+                      <span className="flex-1 truncate">{sec.title}</span>
+                      <span className="font-normal normal-case text-slate-400">{sec.items.length}</span>
+                    </button>
+                  )}
+                  {open && <div className="space-y-1.5">{sec.items.map(renderItem)}</div>}
+                </div>
+              );
+            })
+          ) : (
+            <div className="space-y-1.5">{visibleItems.map(renderItem)}</div>
           ))}
 
-          {!anyLoading && totalAgents === 0 && !retellBlockedReason && (
+          {anyLoading && (
+            <div className="flex items-center justify-center gap-2 py-3 text-sm text-slate-400">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Cargando agentes…
+            </div>
+          )}
+
+          {!anyLoading && term && visibleItems.length === 0 && allItems.length > 0 && (
+            <p className="py-6 text-center text-sm text-slate-500">Ningún agente coincide con “{search.trim()}”.</p>
+          )}
+
+          {!anyLoading && allItems.length === 0 && loadErrors.length === 0 && !retellBlockedReason && (
             <p className="py-6 text-center text-sm text-slate-500">
               Tu cuenta todavía no tiene agentes para lanzar campañas. Contactá a soporte.
             </p>

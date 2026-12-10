@@ -56,7 +56,7 @@ export function Campaign({ onNavigate: _onNavigate }: CampaignProps) {
         : 'native';
   const retellBlockedReason =
     hasRetell && !retellRoute && !creditsState.loading
-      ? 'Los agentes de Retell no están habilitados para lanzar campañas en tu cuenta. Contactá a soporte.'
+      ? 'Algunos de tus agentes no están habilitados para lanzar campañas. Contactá a soporte.'
       : null;
 
   const batchWorkspaces = useBatchWorkspaces(clientId, hasRetell && showBatchCampaigns);

@@ -877,7 +877,7 @@ export function BatchCallingTab({ apiKeys, workspaceNameByApiKey, initialAgent }
                   {batch.config.apiKey.trim() && (
                     <div className="text-xs">
                       {retellLoadingByKey[batch.config.apiKey.trim()] ? (
-                        <p className="text-gray-500">Cargando números y agentes desde Retell...</p>
+                        <p className="text-gray-500">Cargando números y agentes...</p>
                       ) : retellErrorByKey[batch.config.apiKey.trim()] ? (
                         <p className="text-amber-700">No se pudieron cargar opciones automáticas: {retellErrorByKey[batch.config.apiKey.trim()]}</p>
                       ) : null}
@@ -941,7 +941,7 @@ export function BatchCallingTab({ apiKeys, workspaceNameByApiKey, initialAgent }
                           {batch.response.data?.timezone ? ` (${batch.response.data.timezone})` : ''}
                         </p>
                       ) : (
-                        <p>Se enviará tan pronto como Retell procese la campaña.</p>
+                        <p>Se enviará apenas se procese la campaña.</p>
                       )}
                       {batch.response.batch_call_id && (
                         <p className="text-xs text-emerald-800/80 pt-1">
