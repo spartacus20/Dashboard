@@ -45,12 +45,15 @@ export function CallshiftNewCampaignModal({
   clientId,
   agents,
   phones,
+  initialAgentId,
   onClose,
   onLaunched,
 }: {
   clientId: string;
   agents: CallshiftAgent[];
   phones: CallshiftPhone[];
+  /** Agente elegido en "Nueva campaña" (selector unificado). */
+  initialAgentId?: string;
   onClose: () => void;
   onLaunched: () => void;
 }) {
@@ -58,9 +61,11 @@ export function CallshiftNewCampaignModal({
   const timezones = useMemo(() => [...new Set([detectedTz, ...COMMON_TIMEZONES])], [detectedTz]);
 
   const [name, setName] = useState('');
-  const [agentId, setAgentId] = useState(agents[0]?.agent_id ?? '');
+  const firstAgentId =
+    (initialAgentId && agents.some((a) => a.agent_id === initialAgentId) ? initialAgentId : agents[0]?.agent_id) ?? '';
+  const [agentId, setAgentId] = useState(firstAgentId);
   const [phoneId, setPhoneId] = useState(
-    phones.find((p) => p.agent_id === agents[0]?.agent_id)?.phone_id ?? phones[0]?.phone_id ?? '',
+    phones.find((p) => p.agent_id === firstAgentId)?.phone_id ?? phones[0]?.phone_id ?? '',
   );
   const [fileName, setFileName] = useState('');
   const [csvText, setCsvText] = useState('');

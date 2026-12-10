@@ -25,11 +25,13 @@ function scheduledLocalToUtcMs(local: string, timezone: string): number | null {
   return zonedTimeToUtc(Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5]), 0, timezone).getTime();
 }
 
-export function CreateBatchCampaignModal({ clientId, workspaces, syncing, onSyncWorkspace, onClose, onCreated }: {
+export function CreateBatchCampaignModal({ clientId, workspaces, syncing, onSyncWorkspace, initialAgent, onClose, onCreated }: {
   clientId: string;
   workspaces: BatchWorkspace[];
   syncing?: boolean;
   onSyncWorkspace?: (workspaceId: string) => void;
+  /** Workspace y agente elegidos en "Nueva campaña": son el default de cada parte nueva. */
+  initialAgent?: { workspaceId: string; agentId: string };
   onClose: () => void;
   onCreated: (createdWorkspaceId?: string) => void;
 }) {
@@ -67,11 +69,18 @@ export function CreateBatchCampaignModal({ clientId, workspaces, syncing, onSync
       const chunks = splitEvenly(tasks, n);
       const next: CampaignPart[] = [];
       for (let i = 0; i < n; i++) {
-        const existing = prev[i] ?? makeBlankPart(detectedTz);
+        // Partes nuevas: con el workspace y el agente elegidos en el selector (el
+        // número lo completa CampaignPartCard con el default de ese workspace).
+        const existing = prev[i] ?? {
+          ...makeBlankPart(detectedTz),
+          ...(initialAgent ? { workspaceId: initialAgent.workspaceId, agentId: initialAgent.agentId } : {}),
+        };
         next.push({ ...existing, tasks: chunks[i] ?? [] });
       }
       return next;
     });
+  // initialAgent no cambia mientras el modal está abierto.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasks, partsCount, detectedTz]);
 
   // Mantener una parte expandida válida cuando cambia la cantidad de partes.

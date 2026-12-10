@@ -85,6 +85,8 @@ interface RetellOptionsByKey {
 interface BatchCallingTabProps {
   apiKeys: string[];
   workspaceNameByApiKey: Record<string, string>;
+  /** Workspace (índice en apiKeys) y agente elegidos en "Nueva campaña": default de cada parte. */
+  initialAgent?: { workspaceIndex: number; agentId: string };
 }
 
 interface NormalizedPhoneResult {
@@ -188,7 +190,7 @@ function isValidE164(value: string): boolean {
 
 const DEFAULT_TIMEZONE = 'Europe/Madrid';
 
-export function BatchCallingTab({ apiKeys, workspaceNameByApiKey }: BatchCallingTabProps) {
+export function BatchCallingTab({ apiKeys, workspaceNameByApiKey, initialAgent }: BatchCallingTabProps) {
   const [fileName, setFileName] = useState('');
   const [headers, setHeaders] = useState<string[]>([]);
   const [sourceRows, setSourceRows] = useState<Record<string, string>[]>([]);
@@ -221,6 +223,7 @@ export function BatchCallingTab({ apiKeys, workspaceNameByApiKey }: BatchCalling
   const [configError, setConfigError] = useState('');
 
   const availableApiKeys = useMemo(() => Array.from(new Set(apiKeys.filter(Boolean))), [apiKeys]);
+  const initialApiKey = initialAgent ? apiKeys[initialAgent.workspaceIndex] || '' : '';
   const totalContacts = useMemo(() => batches.reduce((acc, b) => acc + b.contactsCount, 0), [batches]);
   const successCount = useMemo(() => batches.filter((b) => b.status === 'success').length, [batches]);
   const errorCount = useMemo(() => batches.filter((b) => b.status === 'error').length, [batches]);
@@ -298,9 +301,9 @@ export function BatchCallingTab({ apiKeys, workspaceNameByApiKey }: BatchCalling
           error: null,
           response: null,
           config: previous?.config || {
-            apiKey: availableApiKeys[0] || '',
+            apiKey: initialApiKey || availableApiKeys[0] || '',
             fromNumber: '',
-            agentId: '',
+            agentId: initialAgent && initialApiKey ? initialAgent.agentId : '',
             batchName: `Batch ${partNumber}`,
             startTime: '',
             timezone: DEFAULT_TIMEZONE,
