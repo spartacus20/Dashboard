@@ -5,7 +5,7 @@ import { useCallsContext } from '../context/CallsContext';
 import { useDashboardRoute, navigateDashboard } from '../lib/dashboardRoute';
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
-import { listCalls, exportCallsWithColumns, fetchAgents, createPhoneCall, getCallTranscript, getAudioUrl } from '../api';
+import { listCalls, exportCallsWithColumns, fetchAgents, createPhoneCall, getCallTranscript, getAudioUrl, getCallAgents } from '../api';
 import { RECORDINGS_PAGE_SIZE, RECORDINGS_PAGE_SIZE_OPTIONS } from '../lib/constants';
 
 // Formatea el motivo de fin/desconexión crudo (ej. "agent_hangup") a texto
@@ -1715,6 +1715,25 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   };
 
   // Obtener agentes únicos de las llamadas (incluir tanto allCalls como filteredCallsData)
+  // Opciones del filtro "Agente": todos los agentes con llamadas del cliente, pedidos al
+  // backend al abrir el filtro (o si ya hay uno aplicado). Antes salían solo de las
+  // llamadas cargadas en la tabla, así que a menudo aparecía uno solo y con el id crudo.
+  const [callAgents, setCallAgents] = React.useState<{ agent_id: string; name: string }[] | null>(null);
+  const [callAgentsLoading, setCallAgentsLoading] = React.useState(false);
+  const callAgentsRequested = React.useRef<string | null>(null);
+  const agentSectionOpen = expandedFilterSections.has('agente');
+  React.useEffect(() => {
+    if (!clientId || !(agentSectionOpen || agentIdFilter)) return;
+    if (callAgentsRequested.current === clientId) return;
+    callAgentsRequested.current = clientId;
+    setCallAgentsLoading(true);
+    getCallAgents(clientId)
+      .then(setCallAgents)
+      .catch(() => { callAgentsRequested.current = null; }) // se reintenta al volver a abrir
+      .finally(() => setCallAgentsLoading(false));
+  }, [clientId, agentSectionOpen, agentIdFilter]);
+  React.useEffect(() => { setCallAgents(null); callAgentsRequested.current = null; }, [clientId]);
+
   const uniqueAgents = React.useMemo(() => {
     const agents = new Set<string>();
     // Agregar agentes de allCalls
@@ -1733,6 +1752,15 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     }
     return Array.from(agents).sort();
   }, [allCalls, filteredCallsData]);
+
+  // Lista del backend + los que aparezcan en las llamadas cargadas (por si el backend falla
+  // o hay llamadas más nuevas que la caché de 30 min).
+  const agentOptions = React.useMemo(() => {
+    const byId = new Map<string, string>();
+    (callAgents ?? []).forEach(a => byId.set(a.agent_id, a.name || a.agent_id));
+    uniqueAgents.forEach(id => { if (!byId.has(id)) byId.set(id, id); });
+    return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }, [callAgents, uniqueAgents]);
 
   // Calcular el recuento de filtros unificados activos
   const activeUnifiedFiltersCount = React.useMemo(() => {
@@ -2517,9 +2545,9 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                                 onValueChange={(value) => { setAgentIdFilter(value === "all" ? null : value); setCurrentPage(1); }}
                                 className="w-full"
                               >
-                                <SelectItem value="all">Todos los agentes</SelectItem>
-                                {uniqueAgents.map(agentId => (
-                                  <SelectItem key={agentId} value={agentId}>{agentId}</SelectItem>
+                                <SelectItem value="all">{callAgentsLoading ? 'Cargando agentes…' : 'Todos los agentes'}</SelectItem>
+                                {agentOptions.map(agent => (
+                                  <SelectItem key={agent.id} value={agent.id}>{agent.name}</SelectItem>
                                 ))}
                               </Select>
                             </div>
