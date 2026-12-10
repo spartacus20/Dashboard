@@ -121,6 +121,21 @@ export const fetchCallshiftPhones = async (clientId: string) =>
 export const fetchCallshiftCampaigns = async (clientId: string) =>
   (await call<{ campaigns: CallshiftCampaign[] }>(clientId, '/campaigns')).campaigns;
 
+/** Resultados de una campaña según las llamadas registradas (call_logs con su campaign_id). */
+export interface CallshiftCampaignResults {
+  campaign_id: string;
+  /** Llamadas registradas de la campaña. 0 si la cuenta no guarda a qué campaña pertenece cada llamada. */
+  total: number;
+  by_status: Record<string, number>; // efectiva / fallida
+  end_reasons: { reason: string; count: number }[];
+  avg_effective_duration_s: number | null;
+  first_call_at: string | null;
+  last_call_at: string | null;
+}
+
+export const fetchCallshiftCampaignResults = (clientId: string, campaignId: string) =>
+  call<CallshiftCampaignResults>(clientId, `/campaigns/${encodeURIComponent(campaignId)}/results`);
+
 export const launchCallshiftCampaign = (
   clientId: string,
   body: {

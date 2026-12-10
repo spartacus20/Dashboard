@@ -5,7 +5,7 @@ import { useCallsContext } from '../context/CallsContext';
 import { useDashboardRoute, navigateDashboard } from '../lib/dashboardRoute';
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
-import { listCalls, exportCallsWithColumns, fetchAgents, createPhoneCall, getCallTranscript, getAudioUrl } from '../api';
+import { listCalls, exportCallsWithColumns, fetchAgents, createPhoneCall, getCallTranscript, getAudioUrl, getCallAgents } from '../api';
 import { RECORDINGS_PAGE_SIZE, RECORDINGS_PAGE_SIZE_OPTIONS } from '../lib/constants';
 
 // Formatea el motivo de fin/desconexión crudo (ej. "agent_hangup") a texto
@@ -649,6 +649,17 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   const [durationMinutes, setDurationMinutes] = React.useState<string>('');
   // Valor derivado para mantener compatibilidad con todos los checks de "filtro activo"
   const durationFilter = (durationOperator && durationMinutes.trim()) ? `${durationOperator}:${durationMinutes}` : null;
+  // Filtro de duración: operador (gt/lt/eq) + minutos → rango en ms para el backend.
+  // Lo usan la tabla y el export, para que los dos filtren igual.
+  const durationParams = (): { min_duration_ms?: number; max_duration_ms?: number } => {
+    if (!durationOperator || !durationMinutes.trim()) return {};
+    const ms = Math.round(parseFloat(durationMinutes) * 60_000);
+    if (isNaN(ms) || ms < 0) return {};
+    if (durationOperator === 'gt') return { min_duration_ms: ms };
+    if (durationOperator === 'lt') return { max_duration_ms: ms };
+    // Igualdad: tolerancia ±10 s
+    return { min_duration_ms: Math.max(0, ms - 10_000), max_duration_ms: ms + 10_000 };
+  };
   const [statusFilter, setStatusFilter] = React.useState<string | null>('efectiva');
   const [phoneNumberFilter, setPhoneNumberFilter] = React.useState<string>('');
   const [sortOrderFilter, setSortOrderFilter] = React.useState<'ASC' | 'DESC'>('DESC');
@@ -740,6 +751,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     created_at: true,
     duration: true,
     to_number: true,
+    agent_name: false,
     summary: false,
     transcript: false,
     end_reason: true,
@@ -1306,6 +1318,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       created_at: 'Fecha y Hora',
       duration: 'Duración',
       to_number: 'Número de Teléfono',
+      agent_name: 'Nombre del Agente',
       summary: 'Resumen',
       transcript: 'Transcripción',
       end_reason: 'Razón de Desconexión',
@@ -1632,6 +1645,11 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       if (appliedDatabaseFilter && appliedDatabaseFilter.trim()) {
         params.bdd = appliedDatabaseFilter.trim();
       }
+
+      // El resto de los filtros de la tabla: sin esto el export traía todo el rango
+      if (agentIdFilter) params.agent_id = agentIdFilter;
+      if (searchTerm && searchTerm.trim()) params.call_id = searchTerm.trim();
+      Object.assign(params, durationParams());
       
       if (startISO) params.fecha_inicio = startISO;
       if (endISO) params.fecha_fin = endISO;
@@ -1697,6 +1715,25 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   };
 
   // Obtener agentes únicos de las llamadas (incluir tanto allCalls como filteredCallsData)
+  // Opciones del filtro "Agente": todos los agentes con llamadas del cliente, pedidos al
+  // backend al abrir el filtro (o si ya hay uno aplicado). Antes salían solo de las
+  // llamadas cargadas en la tabla, así que a menudo aparecía uno solo y con el id crudo.
+  const [callAgents, setCallAgents] = React.useState<{ agent_id: string; name: string }[] | null>(null);
+  const [callAgentsLoading, setCallAgentsLoading] = React.useState(false);
+  const callAgentsRequested = React.useRef<string | null>(null);
+  const agentSectionOpen = expandedFilterSections.has('agente');
+  React.useEffect(() => {
+    if (!clientId || !(agentSectionOpen || agentIdFilter)) return;
+    if (callAgentsRequested.current === clientId) return;
+    callAgentsRequested.current = clientId;
+    setCallAgentsLoading(true);
+    getCallAgents(clientId)
+      .then(setCallAgents)
+      .catch(() => { callAgentsRequested.current = null; }) // se reintenta al volver a abrir
+      .finally(() => setCallAgentsLoading(false));
+  }, [clientId, agentSectionOpen, agentIdFilter]);
+  React.useEffect(() => { setCallAgents(null); callAgentsRequested.current = null; }, [clientId]);
+
   const uniqueAgents = React.useMemo(() => {
     const agents = new Set<string>();
     // Agregar agentes de allCalls
@@ -1715,6 +1752,15 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     }
     return Array.from(agents).sort();
   }, [allCalls, filteredCallsData]);
+
+  // Lista del backend + los que aparezcan en las llamadas cargadas (por si el backend falla
+  // o hay llamadas más nuevas que la caché de 30 min).
+  const agentOptions = React.useMemo(() => {
+    const byId = new Map<string, string>();
+    (callAgents ?? []).forEach(a => byId.set(a.agent_id, a.name || a.agent_id));
+    uniqueAgents.forEach(id => { if (!byId.has(id)) byId.set(id, id); });
+    return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }, [callAgents, uniqueAgents]);
 
   // Calcular el recuento de filtros unificados activos
   const activeUnifiedFiltersCount = React.useMemo(() => {
@@ -1835,21 +1881,8 @@ export function Recordings({ onNavigate }: RecordingsProps) {
         // console.log('🔍 Filtro de base de datos aplicado:', appliedDatabaseFilter.trim());
       }
       
-      // Filtro de duración: operator (gt/lt/eq) + minutos → ms para el backend
-      if (durationOperator && durationMinutes.trim()) {
-        const ms = Math.round(parseFloat(durationMinutes) * 60_000);
-        if (!isNaN(ms) && ms >= 0) {
-          if (durationOperator === 'gt') {
-            params.min_duration_ms = ms;
-          } else if (durationOperator === 'lt') {
-            params.max_duration_ms = ms;
-          } else if (durationOperator === 'eq') {
-            // Tolerancia ±10 s para igualdad exacta
-            params.min_duration_ms = Math.max(0, ms - 10_000);
-            params.max_duration_ms = ms + 10_000;
-          }
-        }
-      }
+      // Filtro de duración (rango en ms)
+      Object.assign(params, durationParams());
 
       // Buscar por call_id (parcial, server-side)
       if (searchTerm && searchTerm.trim()) {
@@ -1956,21 +1989,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
             if (appliedDatabaseFilter && appliedDatabaseFilter.trim()) {
               params.bdd = appliedDatabaseFilter.trim();
             }
-            if (durationFilter) {
-              if (durationOperator && durationMinutes.trim()) {
-                const ms = Math.round(parseFloat(durationMinutes) * 60_000);
-                if (!isNaN(ms) && ms >= 0) {
-                  if (durationOperator === 'gt') {
-                    params.min_duration_ms = ms;
-                  } else if (durationOperator === 'lt') {
-                    params.max_duration_ms = ms;
-                  } else if (durationOperator === 'eq') {
-                    params.min_duration_ms = Math.max(0, ms - 10_000);
-                    params.max_duration_ms = ms + 10_000;
-                  }
-                }
-              }
-            }
+            Object.assign(params, durationParams());
             
             const response = await listCalls(apiKey, params);
             allCalls.push(...response.calls);
@@ -2526,9 +2545,9 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                                 onValueChange={(value) => { setAgentIdFilter(value === "all" ? null : value); setCurrentPage(1); }}
                                 className="w-full"
                               >
-                                <SelectItem value="all">Todos los agentes</SelectItem>
-                                {uniqueAgents.map(agentId => (
-                                  <SelectItem key={agentId} value={agentId}>{agentId}</SelectItem>
+                                <SelectItem value="all">{callAgentsLoading ? 'Cargando agentes…' : 'Todos los agentes'}</SelectItem>
+                                {agentOptions.map(agent => (
+                                  <SelectItem key={agent.id} value={agent.id}>{agent.name}</SelectItem>
                                 ))}
                               </Select>
                             </div>
@@ -3419,6 +3438,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                     created_at: 'Fecha y Hora',
                     duration: 'Duración',
                     to_number: 'Número de Teléfono',
+                    agent_name: 'Nombre del Agente',
                     summary: 'Resumen',
                     transcript: 'Transcripción',
                     end_reason: 'Razón de Desconexión',
@@ -3546,6 +3566,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                     created_at: true,
                     duration: true,
                     to_number: true,
+                    agent_name: false,
                     summary: false,
                     transcript: false,
                     end_reason: true,

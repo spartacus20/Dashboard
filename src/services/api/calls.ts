@@ -330,6 +330,21 @@ export async function fetchAllCallsWithListCalls(
 
 
 // Obtener todos los motivos de desconexión únicos
+// Agentes con llamadas del cliente (todas, no solo las cargadas en la tabla), con el
+// nombre ya resuelto. Para el filtro "Agente" de Grabaciones. agent_id es el valor a
+// filtrar: en call_logs puede ser un id o directamente el nombre.
+export async function getCallAgents(clientId: string): Promise<{ agent_id: string; name: string }[]> {
+  if (!clientId) throw new Error('client_id es obligatorio para getCallAgents');
+  const response = await fetch(`${BASE_URL}/api/calls/get-agents`, {
+    method: 'POST',
+    headers: await authHeaders(),
+    body: JSON.stringify({ client_id: clientId }),
+  });
+  if (!response.ok) throw new Error(`Error al obtener los agentes: ${response.status}`);
+  const data = await response.json();
+  return Array.isArray(data.agents) ? data.agents : [];
+}
+
 export async function getDisconnectionReasons(
   apiKey: string,
   clientId: string
@@ -549,6 +564,10 @@ export async function exportCallsWithColumns(
     tipo_vivienda?: string;
     end_reason?: string;
     bdd?: string;
+    agent_id?: string;
+    call_id?: string;
+    min_duration_ms?: number;
+    max_duration_ms?: number;
     sort_order?: 'ASC' | 'DESC';
     include_dynamic_variables?: boolean;
     include_post_call_analysis?: boolean;
