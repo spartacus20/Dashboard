@@ -4,6 +4,7 @@ import { RetellPhoneNumber, RetellAgent, BlockedNumber } from '../types';
 import { fetchAgents, getCallCountForNumber, listBlockedNumbers, createBlockedNumber, updateBlockedNumber, deleteBlockedNumber } from '../api';
 import { fetchPhoneNumbers, updatePhoneNumber, createPhoneCall, importPhoneNumber, deletePhoneNumber } from '../services/api/telephony';
 import { fetchCallshiftPhones, fetchCallshiftStatus, type CallshiftPhone } from '../services/api/callshift';
+import { CallshiftEditPhoneModal, CallshiftTestCallModal } from './phones/CallshiftPhoneModals';
 import { getClientId, BASE_URL } from '../services/api/config';
 import { authHeaders } from '../services/api/http';
 import { useCallsContext } from '../context/CallsContext';
@@ -1411,6 +1412,8 @@ export function PhoneNumbers({ onNavigate: _onNavigate }: PhoneNumbersProps) {
   // ningún workspace y no admiten las acciones de abajo (llamar/editar/eliminar son de
   // Retell): se muestran solo con su agente. Al cliente no se le nombra el proveedor.
   const [callshiftPhones, setCallshiftPhones] = useState<CallshiftPhone[]>([]);
+  const [callshiftToEdit, setCallshiftToEdit] = useState<CallshiftPhone | null>(null);
+  const [callshiftToCall, setCallshiftToCall] = useState<CallshiftPhone | null>(null);
   const [localLoading, setLocalLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -1861,7 +1864,26 @@ export function PhoneNumbers({ onNavigate: _onNavigate }: PhoneNumbersProps) {
                         )}
                       </div>
                     </div>
-                    <span className="text-xs text-slate-400 shrink-0">Se usa para lanzar campañas</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {callsEnabled && (
+                        <button
+                          type="button"
+                          onClick={() => setCallshiftToCall(cs)}
+                          className="flex items-center gap-1.5 bg-blue-600/10 text-blue-600 hover:bg-blue-600 hover:text-white px-3 py-1.5 rounded-lg font-semibold text-xs transition-all"
+                        >
+                          <Phone className="w-4 h-4" />
+                          Llamar
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setCallshiftToEdit(cs)}
+                        className="flex items-center gap-1.5 bg-amber-100 text-amber-600 hover:bg-amber-600 hover:text-white px-3 py-1.5 rounded-lg font-semibold text-xs transition-all"
+                      >
+                        <Pencil className="w-4 h-4" />
+                        Editar
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -1996,6 +2018,22 @@ export function PhoneNumbers({ onNavigate: _onNavigate }: PhoneNumbersProps) {
           )}
         </div>
       </div>
+      )}
+
+      {callshiftToEdit && clientId && (
+        <CallshiftEditPhoneModal
+          clientId={clientId}
+          phone={callshiftToEdit}
+          onClose={() => setCallshiftToEdit(null)}
+          onSaved={(agent) => {
+            setCallshiftPhones((prev) => prev.map((p) => (p.phone_id === callshiftToEdit.phone_id ? { ...p, ...agent } : p)));
+            setCallshiftToEdit(null);
+            toast.success('Número actualizado');
+          }}
+        />
+      )}
+      {callshiftToCall && clientId && (
+        <CallshiftTestCallModal clientId={clientId} phone={callshiftToCall} onClose={() => setCallshiftToCall(null)} />
       )}
 
       {phoneNumbersTab === 'blocked' && (

@@ -118,6 +118,27 @@ export const fetchCallshiftAgents = async (clientId: string) =>
 export const fetchCallshiftPhones = async (clientId: string) =>
   (await call<{ phones: CallshiftPhone[] }>(clientId, '/phones')).phones;
 
+/** Cambia el agente que atiende las entrantes del número (tiene que ser un agente del cliente). */
+export const setCallshiftPhoneAgent = (clientId: string, phoneId: string, agentId: string) =>
+  call<{ phone_id: string; agent_id: string }>(clientId, `/phones/${encodeURIComponent(phoneId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ agent_id: agentId }),
+  });
+
+/**
+ * Llamada de prueba desde un número: se hace como una campaña de un solo contacto
+ * (queda en el historial como "Llamada de prueba"). Las variables viajan al agente.
+ */
+export const startCallshiftTestCall = (
+  clientId: string,
+  phoneId: string,
+  body: { to_number: string; agent_id: string; variables?: Record<string, string> },
+) =>
+  call<{ campaign_id: string; status: string }>(clientId, `/phones/${encodeURIComponent(phoneId)}/test-call`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+
 export const fetchCallshiftCampaigns = async (clientId: string) =>
   (await call<{ campaigns: CallshiftCampaign[] }>(clientId, '/campaigns')).campaigns;
 
