@@ -3,6 +3,8 @@ import { Phone, Copy, RefreshCw, ExternalLink, X, Send, Plus, ChevronDown, User,
 import { RetellPhoneNumber, RetellAgent, BlockedNumber } from '../types';
 import { fetchAgents, getCallCountForNumber, listBlockedNumbers, createBlockedNumber, updateBlockedNumber, deleteBlockedNumber } from '../api';
 import { fetchPhoneNumbers, updatePhoneNumber, createPhoneCall, importPhoneNumber, deletePhoneNumber } from '../services/api/telephony';
+import { fetchCallshiftPhones, fetchCallshiftStatus, type CallshiftPhone } from '../services/api/callshift';
+import { CallshiftEditPhoneModal, CallshiftTestCallModal } from './phones/CallshiftPhoneModals';
 import { getClientId, BASE_URL } from '../services/api/config';
 import { authHeaders } from '../services/api/http';
 import { useCallsContext } from '../context/CallsContext';
@@ -1406,6 +1408,12 @@ export function PhoneNumbers({ onNavigate: _onNavigate }: PhoneNumbersProps) {
   // workspace seleccionado por índice (0 = principal, 1+ = adicionales)
   const [selectedWorkspaceIndex, setSelectedWorkspaceIndex] = useState<number>(0);
   const [localPhoneNumbers, setLocalPhoneNumbers] = useState<RetellPhoneNumber[]>([]);
+  // Números del otro proveedor (el mismo origen que "Nueva campaña"). No pertenecen a
+  // ningún workspace y no admiten las acciones de abajo (llamar/editar/eliminar son de
+  // Retell): se muestran solo con su agente. Al cliente no se le nombra el proveedor.
+  const [callshiftPhones, setCallshiftPhones] = useState<CallshiftPhone[]>([]);
+  const [callshiftToEdit, setCallshiftToEdit] = useState<CallshiftPhone | null>(null);
+  const [callshiftToCall, setCallshiftToCall] = useState<CallshiftPhone | null>(null);
   const [localLoading, setLocalLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -1419,15 +1427,17 @@ export function PhoneNumbers({ onNavigate: _onNavigate }: PhoneNumbersProps) {
   const loadLocalPhoneNumbers = useCallback(async () => {
     if (!clientId) return;
     setLocalLoading(true);
-    try {
-      const numbers = await fetchPhoneNumbers(clientId);
-      setLocalPhoneNumbers(numbers);
-      setCurrentPage(1);
-    } catch {
-      // silencioso
-    } finally {
-      setLocalLoading(false);
-    }
+    const loadCallshift = async (): Promise<CallshiftPhone[]> => {
+      const status = await fetchCallshiftStatus(clientId);
+      if (!status.enabled) return [];
+      return (await fetchCallshiftPhones(clientId)).filter((p) => p.phone_number);
+    };
+    const [retellResult, callshiftResult] = await Promise.allSettled([fetchPhoneNumbers(clientId), loadCallshift()]);
+    // Cada origen falla en silencio por su lado: uno caído no esconde los números del otro.
+    if (retellResult.status === 'fulfilled') setLocalPhoneNumbers(retellResult.value);
+    setCallshiftPhones(callshiftResult.status === 'fulfilled' ? callshiftResult.value : []);
+    setCurrentPage(1);
+    setLocalLoading(false);
   }, [clientId]);
 
   // Cargar números al montar o cuando cambie el clientId
@@ -1560,13 +1570,23 @@ export function PhoneNumbers({ onNavigate: _onNavigate }: PhoneNumbersProps) {
 
   // Filtrar por búsqueda de número (incluye dígitos y espacios/guiones)
   const normalizePhone = (s: string) => (s || '').replace(/\D/g, '');
-  const filteredBySearch = !phoneSearchTerm.trim()
-    ? filteredPhoneNumbers
-    : filteredPhoneNumbers.filter(phone => {
-        const normalized = normalizePhone(phone.phone_number || '');
-        const term = normalizePhone(phoneSearchTerm);
-        return normalized.includes(term);
-      });
+  const matchesSearch = (phoneNumber: string) =>
+    !phoneSearchTerm.trim() || normalizePhone(phoneNumber).includes(normalizePhone(phoneSearchTerm));
+
+  // Una sola lista para paginar: primero los de Retell (filtrados por workspace), después
+  // los otros. Estos no tienen workspace: se ven con cualquiera seleccionado.
+  type PhoneRow = { kind: 'retell'; phone: RetellPhoneNumber } | { kind: 'callshift'; phone: CallshiftPhone };
+  const retellDigits = new Set(phoneNumbers.map((p) => normalizePhone(p.phone_number)));
+  const filteredBySearch: PhoneRow[] = [
+    ...filteredPhoneNumbers
+      .filter((phone) => matchesSearch(phone.phone_number || ''))
+      .map((phone) => ({ kind: 'retell' as const, phone })),
+    ...callshiftPhones
+      .filter((phone) => !retellDigits.has(normalizePhone(phone.phone_number || '')))
+      .filter((phone) => !phoneFilter || phone.phone_number === phoneFilter)
+      .filter((phone) => matchesSearch(phone.phone_number || ''))
+      .map((phone) => ({ kind: 'callshift' as const, phone })),
+  ];
 
   // Paginación de 25 items
   const totalPages = Math.max(1, Math.ceil(filteredBySearch.length / PHONES_PER_PAGE));
@@ -1813,7 +1833,62 @@ export function PhoneNumbers({ onNavigate: _onNavigate }: PhoneNumbersProps) {
           )}
 
           {/* Lista de números de teléfono — filas compactas */}
-          {!loadingAll && displayPhoneNumbers.map((phone) => {
+          {!loadingAll && displayPhoneNumbers.map((row) => {
+            if (row.kind === 'callshift') {
+              const cs = row.phone;
+              const number = cs.phone_number || '';
+              return (
+                <div key={`cs:${cs.phone_id}`} className="bg-white rounded-xl border border-slate-200 shadow-sm">
+                  <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="bg-blue-100 p-2.5 rounded-full shrink-0">
+                        <Phone className="w-5 h-5 text-blue-600" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="text-base font-bold tracking-tight text-slate-800">{number}</h3>
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(number)}
+                            className="text-slate-400 hover:text-blue-600 transition-colors"
+                            title="Copiar número"
+                          >
+                            <Copy className="w-4 h-4" />
+                          </button>
+                          {copiedNumber === number && (
+                            <span className="text-green-600 text-xs font-medium">¡Copiado!</span>
+                          )}
+                        </div>
+                        {cs.agent_name && (
+                          <p className="text-xs text-slate-400 mt-0.5 truncate">Agente: {cs.agent_name}</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {callsEnabled && (
+                        <button
+                          type="button"
+                          onClick={() => setCallshiftToCall(cs)}
+                          className="flex items-center gap-1.5 bg-blue-600/10 text-blue-600 hover:bg-blue-600 hover:text-white px-3 py-1.5 rounded-lg font-semibold text-xs transition-all"
+                        >
+                          <Phone className="w-4 h-4" />
+                          Llamar
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setCallshiftToEdit(cs)}
+                        className="flex items-center gap-1.5 bg-amber-100 text-amber-600 hover:bg-amber-600 hover:text-white px-3 py-1.5 rounded-lg font-semibold text-xs transition-all"
+                      >
+                        <Pencil className="w-4 h-4" />
+                        Editar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+            const phone = row.phone;
             const workspaceLabel = getWorkspaceName(phone.workspace_index ?? 0) ||
               (phone.inbound_webhook_url ? getWorkspaceFromWebhook(phone.inbound_webhook_url) : null);
             const inboundAgentId = phone.inbound_agents?.[0]?.agent_id ?? phone.inbound_agent_id;
@@ -1943,6 +2018,22 @@ export function PhoneNumbers({ onNavigate: _onNavigate }: PhoneNumbersProps) {
           )}
         </div>
       </div>
+      )}
+
+      {callshiftToEdit && clientId && (
+        <CallshiftEditPhoneModal
+          clientId={clientId}
+          phone={callshiftToEdit}
+          onClose={() => setCallshiftToEdit(null)}
+          onSaved={(agent) => {
+            setCallshiftPhones((prev) => prev.map((p) => (p.phone_id === callshiftToEdit.phone_id ? { ...p, ...agent } : p)));
+            setCallshiftToEdit(null);
+            toast.success('Número actualizado');
+          }}
+        />
+      )}
+      {callshiftToCall && clientId && (
+        <CallshiftTestCallModal clientId={clientId} phone={callshiftToCall} onClose={() => setCallshiftToCall(null)} />
       )}
 
       {phoneNumbersTab === 'blocked' && (

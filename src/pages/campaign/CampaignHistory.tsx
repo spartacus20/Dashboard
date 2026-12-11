@@ -1,6 +1,6 @@
 import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle, Bot, CalendarDays, ChevronLeft, ChevronRight, CircleDot, Layers, Loader2, Pause, Play,
+  AlertCircle, Bot, CalendarDays, ChevronLeft, ChevronRight, CircleDot, Loader2, Pause, Play,
   RefreshCw, RotateCcw, Search, Trash2, X, XCircle,
 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
@@ -19,7 +19,7 @@ import { BatchCampaignDetailModal } from './BatchCampaignDetailModal';
 import { RetellBatchDetailModal } from './RetellBatchDetailModal';
 import { CallshiftCampaignDetailModal } from './CallshiftCampaignDetailModal';
 import {
-  DATE_PRESETS, DatePreset, PROVIDER_BADGE, PROVIDER_LABEL, Provider, RetellBatchWithWorkspace, STATUS_META,
+  DATE_PRESETS, DatePreset, PROVIDER_BADGE, PROVIDER_LABEL, RetellBatchWithWorkspace, STATUS_META,
   STATUS_ORDER, UnifiedRow, UnifiedStatus, dateRange, formatDateTime, fromCallshift, fromRetellBatch,
   fromScheduled, providerOf, sortRows,
 } from './unifiedCampaigns';
@@ -72,7 +72,6 @@ export function CampaignHistory({
   const [retell, setRetell] = useState<SourceState<RetellBatchWithWorkspace>>(() => initialSource(sources.retell));
 
   const [search, setSearch] = useState('');
-  const [providerFilter, setProviderFilter] = useState<string>(ALL);
   const [agentFilter, setAgentFilter] = useState<string>(ALL);
   const [statusFilter, setStatusFilter] = useState<string>(ALL);
   const [datePreset, setDatePreset] = useState<DatePreset>(ALL);
@@ -164,13 +163,6 @@ export function CampaignHistory({
     return sortRows(out);
   }, [callshift.data, scheduled.data, retell.data, batchWorkspaces, workspaceNameByIndex, pausedFor]);
 
-  const providers = useMemo(() => {
-    const set = new Set<Provider>();
-    if (sources.callshift) set.add('callshift');
-    if (sources.scheduled || sources.retell) set.add('retell');
-    return [...set];
-  }, [sources.callshift, sources.scheduled, sources.retell]);
-
   const agentOptions = useMemo(() => {
     const byId = new Map<string, string>();
     rows.forEach((r) => { if (r.agentId && !byId.has(r.agentId)) byId.set(r.agentId, r.agentName || r.agentId); });
@@ -183,7 +175,6 @@ export function CampaignHistory({
   const filteredExceptStatus = useMemo(() => {
     const term = search.trim().toLowerCase();
     return rows.filter((r) => {
-      if (providerFilter !== ALL && providerOf(r.source) !== providerFilter) return false;
       if (agentFilter !== ALL && r.agentId !== agentFilter) return false;
       if (term) {
         const hay = [r.name, r.agentName, r.phone, r.workspace, r.key].some((v) => (v || '').toLowerCase().includes(term));
@@ -196,7 +187,7 @@ export function CampaignHistory({
       }
       return true;
     });
-  }, [rows, search, providerFilter, agentFilter, range]);
+  }, [rows, search, agentFilter, range]);
 
   const statusCounts = useMemo(() => {
     const counts = new Map<UnifiedStatus, number>();
@@ -209,17 +200,16 @@ export function CampaignHistory({
     [filteredExceptStatus, statusFilter],
   );
 
-  useEffect(() => { setPage(1); }, [search, providerFilter, agentFilter, statusFilter, datePreset, dateFrom, dateTo]);
+  useEffect(() => { setPage(1); }, [search, agentFilter, statusFilter, datePreset, dateFrom, dateTo]);
   const totalPages = Math.max(1, Math.ceil(visible.length / CAMPAIGN_PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const pageRows = visible.slice((safePage - 1) * CAMPAIGN_PAGE_SIZE, safePage * CAMPAIGN_PAGE_SIZE);
 
   const hasFilters = Boolean(
-    search.trim() || providerFilter !== ALL || agentFilter !== ALL || statusFilter !== ALL || datePreset !== ALL,
+    search.trim() || agentFilter !== ALL || statusFilter !== ALL || datePreset !== ALL,
   );
   const clearFilters = () => {
     setSearch('');
-    setProviderFilter(ALL);
     setAgentFilter(ALL);
     setStatusFilter(ALL);
     setDatePreset(ALL);
@@ -375,15 +365,6 @@ export function CampaignHistory({
       </div>
 
       <div className="px-6 py-3 border-b border-slate-200 flex flex-wrap items-center gap-2 bg-white">
-        {providers.length > 1 && (
-          <FilterSelect
-            ariaLabel="Filtrar por proveedor"
-            icon={<Layers className="h-4 w-4" />}
-            value={providerFilter}
-            onChange={setProviderFilter}
-            options={[{ value: ALL, label: 'Todos los proveedores' }, ...providers.map((p) => ({ value: p, label: PROVIDER_LABEL[p] }))]}
-          />
-        )}
         <FilterSelect
           ariaLabel="Filtrar por agente"
           icon={<Bot className="h-4 w-4" />}
