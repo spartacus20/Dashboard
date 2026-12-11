@@ -28,6 +28,7 @@ import {
   MoreVertical,
 } from "lucide-react";
 import { useCallsContext } from "../../context/CallsContext";
+import { useCredits } from "../../hooks/useCredits";
 import { useAuth } from "../../context/AuthContext";
 import {
   hasLaunchPermissions,
@@ -79,8 +80,11 @@ export function Sidebar({
     loadAllCalls,
     loadDashboardData,
     loadPhoneNumbers,
+    clientId,
   } = useCallsContext();
   const { user, signOut, changeClientId } = useAuth();
+  // Saldo de créditos para el menú de la cuenta (null si el cliente no tiene créditos).
+  const { credits, refresh: refreshCredits } = useCredits(clientId);
   const progressPercentage =
     totalCalls > 0
       ? Math.min(100, Math.round((loadingProgress / totalCalls) * 100))
@@ -808,6 +812,27 @@ export function Sidebar({
                 Configuración
               </button>
 
+              {credits && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigateWithParams("configuracion");
+                    setIsAccountMenuOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-gray-200 hover:bg-[#0a2a5a] transition-colors"
+                >
+                  <Wallet className="w-4 h-4 shrink-0 text-gray-400" />
+                  Créditos
+                  <span
+                    className={`ml-auto tabular-nums ${
+                      credits.balance_credits <= 0 ? "text-red-400" : "text-gray-400"
+                    }`}
+                  >
+                    {new Intl.NumberFormat("es-AR").format(credits.balance_credits)}
+                  </span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => {
@@ -835,7 +860,11 @@ export function Sidebar({
 
           <button
             type="button"
-            onClick={() => setIsAccountMenuOpen((open) => !open)}
+            onClick={() => {
+              // Al abrir se pide el saldo de nuevo: las llamadas lo van descontando.
+              if (!isAccountMenuOpen) void refreshCredits();
+              setIsAccountMenuOpen((open) => !open);
+            }}
             className={`w-full px-3 py-2 rounded-md flex items-center gap-3 transition-colors ${
               isAccountMenuOpen
                 ? "bg-[#1e4a8a]/60"
