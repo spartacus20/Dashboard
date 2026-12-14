@@ -135,6 +135,7 @@ export async function listCalls(
     tipo_vivienda?: string;
     to_number_norm?: string;
     bdd?: string;
+    campaign_id?: string;
   }
 ): Promise<{
   calls: RetellCall[];
@@ -332,8 +333,11 @@ export async function fetchAllCallsWithListCalls(
 // Obtener todos los motivos de desconexión únicos
 // Agentes con llamadas del cliente (todas, no solo las cargadas en la tabla), con el
 // nombre ya resuelto. Para el filtro "Agente" de Grabaciones. agent_id es el valor a
-// filtrar: en call_logs puede ser un id o directamente el nombre.
-export async function getCallAgents(clientId: string): Promise<{ agent_id: string; name: string }[]> {
+// filtrar: en call_logs puede ser un id o directamente el nombre. aliases = todos los valores
+// con los que está guardado ese agente; filtrar por agent_id los trae a todos.
+export interface CallAgent { agent_id: string; name: string; aliases?: string[] }
+
+export async function getCallAgents(clientId: string): Promise<CallAgent[]> {
   if (!clientId) throw new Error('client_id es obligatorio para getCallAgents');
   const response = await fetch(`${BASE_URL}/api/calls/get-agents`, {
     method: 'POST',
@@ -343,6 +347,25 @@ export async function getCallAgents(clientId: string): Promise<{ agent_id: strin
   if (!response.ok) throw new Error(`Error al obtener los agentes: ${response.status}`);
   const data = await response.json();
   return Array.isArray(data.agents) ? data.agents : [];
+}
+
+export interface CallCampaign {
+  id: string;
+  name: string | null;
+  launched_at: string | null;
+  last_call_at: string | null;
+}
+
+// Campañas del cliente que tienen llamadas, para el filtro "Campaña".
+export async function getCallCampaigns(clientId: string): Promise<CallCampaign[]> {
+  const response = await fetch(`${BASE_URL}/api/calls/get-campaigns`, {
+    method: 'POST',
+    headers: await authHeaders(),
+    body: JSON.stringify({ client_id: clientId }),
+  });
+  if (!response.ok) throw new Error(`Error al obtener las campañas: ${response.status}`);
+  const data = await response.json();
+  return Array.isArray(data.campaigns) ? data.campaigns : [];
 }
 
 export async function getDisconnectionReasons(
@@ -566,6 +589,7 @@ export async function exportCallsWithColumns(
     bdd?: string;
     agent_id?: string;
     call_id?: string;
+    campaign_id?: string;
     min_duration_ms?: number;
     max_duration_ms?: number;
     sort_order?: 'ASC' | 'DESC';

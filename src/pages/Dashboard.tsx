@@ -79,6 +79,8 @@ import { DailyCallsTrendChart } from "../components/dashboard/charts/DailyCallsT
 import { SimplePieChart } from "../components/dashboard/charts/SimplePieChart";
 import { TimePeriodSelector } from "../components/dashboard/TimePeriodSelector";
 import { getMetadata, getUserTimezone } from "../lib/supabase";
+import { useCallsContext } from "../context/CallsContext";
+import { NO_CAMPAIGN, campaignLabel, useCallCampaigns } from "../hooks/useCallCampaigns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 // Helpers de zona horaria (Europa/Madrid)
@@ -148,6 +150,7 @@ interface DashboardProps {
     timePeriod?: string,
     bdd?: string,
     cliente?: string,
+    campaignId?: string,
   ) => void;
   agendaEnabled?: boolean;
   launchEnabled?: boolean;
@@ -255,6 +258,12 @@ export function Dashboard({
   const [appliedClienteFilter, setAppliedClienteFilter] = useState<string>("");
   const [availableClientes, setAvailableClientes] = useState<string[]>([]);
   const [showClienteFilter, setShowClienteFilter] = useState<boolean>(() => getMetadata()?.recoveries === true);
+
+  // Filtro por campaña: se aplica al elegirla. Solo aparece si el cliente tiene campañas.
+  const { clientId: campaignsClientId } = useCallsContext();
+  const campaigns = useCallCampaigns(campaignsClientId);
+  const [campaignFilter, setCampaignFilter] = useState<string>("");
+  React.useEffect(() => { setCampaignFilter(""); }, [campaignsClientId]);
 
   // Estado para métricas de lanzamiento por región
   const [launchRegionMetrics, setLaunchRegionMetrics] = useState<{
@@ -656,6 +665,16 @@ export function Dashboard({
     }
   };
 
+  // Al elegir una campaña se miran todas sus fechas: con el período en "Hoy", una campaña
+  // de la semana pasada daría 0.
+  const handleCampaignChange = (value: string) => {
+    setCampaignFilter(value);
+    if (value && value !== NO_CAMPAIGN) {
+      setTimePeriod("all");
+      setSelectValue("all");
+    }
+  };
+
   // Función para aplicar el filtro de base de datos
   const applyDatabaseFilter = () => {
     setAppliedDatabaseFilter(databaseFilter.trim());
@@ -683,9 +702,10 @@ export function Dashboard({
 
     const bddFilter = appliedDatabaseFilter || undefined;
     const clienteFilterVal = appliedClienteFilter || undefined;
+    const campaignVal = campaignFilter || undefined;
 
     if (timePeriod === "all") {
-      loadDashboardData(undefined, undefined, "all", bddFilter, clienteFilterVal);
+      loadDashboardData(undefined, undefined, "all", bddFilter, clienteFilterVal, campaignVal);
     } else if (timePeriod === "custom" && customStartDate && customEndDate) {
       const dates = calculateDatesForPeriod(
         timePeriod,
@@ -701,6 +721,7 @@ export function Dashboard({
           "custom",
           bddFilter,
           clienteFilterVal,
+          campaignVal,
         );
       }
     } else if (
@@ -708,7 +729,7 @@ export function Dashboard({
       timePeriod === "week" ||
       timePeriod === "month"
     ) {
-      loadDashboardData(undefined, undefined, timePeriod, bddFilter, clienteFilterVal);
+      loadDashboardData(undefined, undefined, timePeriod, bddFilter, clienteFilterVal, campaignVal);
     }
   }, [
     timePeriod,
@@ -718,6 +739,7 @@ export function Dashboard({
     customEndTime,
     appliedDatabaseFilter,
     appliedClienteFilter,
+    campaignFilter,
     loadDashboardData,
   ]);
 
@@ -731,7 +753,7 @@ export function Dashboard({
     }
     handleRefresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timePeriod, customStartDate, customEndDate, customStartTime, customEndTime, appliedDatabaseFilter, appliedClienteFilter]);
+  }, [timePeriod, customStartDate, customEndDate, customStartTime, customEndTime, appliedDatabaseFilter, appliedClienteFilter, campaignFilter]);
 
   const [showStatusBadge, setShowStatusBadge] = React.useState(false);
   const [statusBadgeFading, setStatusBadgeFading] = React.useState(false);
@@ -1716,6 +1738,26 @@ export function Dashboard({
               </SelectContent>
             </Select>
           </div>
+
+          {campaigns.length > 0 && (
+            <div className="flex items-center gap-2">
+              <label htmlFor="campaignFilter" className="text-sm font-medium text-slate-700">
+                Campaña:
+              </label>
+              <select
+                id="campaignFilter"
+                value={campaignFilter}
+                onChange={(e) => handleCampaignChange(e.target.value)}
+                className="h-10 w-64 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">Todas las campañas</option>
+                <option value={NO_CAMPAIGN}>Sin campaña</option>
+                {campaigns.map((c) => (
+                  <option key={c.id} value={c.id}>{campaignLabel(c)}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {hasFiltroSolar && (
             <div className="flex items-center gap-2">

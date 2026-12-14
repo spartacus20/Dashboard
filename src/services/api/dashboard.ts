@@ -10,7 +10,8 @@ export async function getDashboardData(
   fechaInicio?: string, 
   fechaFin?: string,
   bdd?: string,
-  cliente?: string
+  cliente?: string,
+  campaignId?: string
 ): Promise<any> {
   try {
     // Usar el client_id proporcionado o el del localStorage
@@ -47,6 +48,7 @@ export async function getDashboardData(
     if (cliente && cliente.trim()) {
       requestBody.cliente = cliente.trim();
     }
+    if (campaignId) requestBody.campaign_id = campaignId;
     
     // Usar endpoint custom cuando hay al menos fechaInicio
     const url = (effectiveFechaInicio)
@@ -81,7 +83,8 @@ export async function getDashboardCustom(
   fechaInicio?: string,
   fechaFin?: string,
   bdd?: string,
-  cliente?: string
+  cliente?: string,
+  campaignId?: string
 ): Promise<any> {
   try {
     const actualClientId = clientId || getClientId();
@@ -108,6 +111,7 @@ export async function getDashboardCustom(
     if (cliente && cliente.trim()) {
       requestBody.cliente = cliente.trim();
     }
+    if (campaignId) requestBody.campaign_id = campaignId;
 
     const response = await fetch(GET_DASHBOARD_CUSTOM_WEBHOOK_URL, {
       method: 'POST',
@@ -130,7 +134,7 @@ export async function getDashboardCustom(
 
 
 // Función para obtener datos del dashboard de hoy
-export async function getDashboardToday(clientId?: string, bdd?: string, cliente?: string): Promise<any> {
+export async function getDashboardToday(clientId?: string, bdd?: string, cliente?: string, campaignId?: string): Promise<any> {
   try {
     const actualClientId = clientId || getClientId();
     
@@ -147,6 +151,7 @@ export async function getDashboardToday(clientId?: string, bdd?: string, cliente
     if (cliente && cliente.trim()) {
       requestBody.cliente = cliente.trim();
     }
+    if (campaignId) requestBody.campaign_id = campaignId;
     
     const response = await fetch(`${BASE_URL}/api/dashboard/get-dashboard-today`, {
       method: 'POST',
@@ -171,7 +176,7 @@ export async function getDashboardToday(clientId?: string, bdd?: string, cliente
 
 
 // Función para obtener datos del dashboard de la semana
-export async function getDashboardWeek(clientId?: string, bdd?: string, cliente?: string): Promise<any> {
+export async function getDashboardWeek(clientId?: string, bdd?: string, cliente?: string, campaignId?: string): Promise<any> {
   try {
     const actualClientId = clientId || getClientId();
     
@@ -188,6 +193,7 @@ export async function getDashboardWeek(clientId?: string, bdd?: string, cliente?
     if (cliente && cliente.trim()) {
       requestBody.cliente = cliente.trim();
     }
+    if (campaignId) requestBody.campaign_id = campaignId;
     
     const response = await fetch(`${BASE_URL}/api/dashboard/get-dashboard-week`, {
       method: 'POST',
@@ -212,7 +218,7 @@ export async function getDashboardWeek(clientId?: string, bdd?: string, cliente?
 
 
 // Función para obtener datos del dashboard del mes
-export async function getDashboardMonth(clientId?: string, bdd?: string, cliente?: string): Promise<any> {
+export async function getDashboardMonth(clientId?: string, bdd?: string, cliente?: string, campaignId?: string): Promise<any> {
   try {
     const actualClientId = clientId || getClientId();
     
@@ -229,6 +235,7 @@ export async function getDashboardMonth(clientId?: string, bdd?: string, cliente
     if (cliente && cliente.trim()) {
       requestBody.cliente = cliente.trim();
     }
+    if (campaignId) requestBody.campaign_id = campaignId;
     
     const response = await fetch(`${BASE_URL}/api/dashboard/get-dashboard-month`, {
       method: 'POST',
