@@ -6,12 +6,17 @@ import { useDashboardRoute, navigateDashboard } from '../lib/dashboardRoute';
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { listCalls, exportCallsWithColumns, fetchAgents, createPhoneCall, getCallTranscript, getAudioUrl, getCallAgents } from '../api';
+import type { CallAgent } from '../api';
 import { RECORDINGS_PAGE_SIZE, RECORDINGS_PAGE_SIZE_OPTIONS } from '../lib/constants';
 
 // Formatea el motivo de fin/desconexión crudo (ej. "agent_hangup") a texto
 // legible ("Agent Hangup"): separa por _ / - / espacios y capitaliza cada
 // palabra. Algunas siglas conocidas van en mayúsculas (LLM, API, IVR…).
 const END_REASON_ACRONYMS = new Set(['llm', 'api', 'ivr', 'sip', 'dtmf', 'tts', 'stt', 'id', 'sms']);
+
+// "2026-12-14T09:30:00.000Z" → "09:30". Las fechas de los filtros están en UTC (con o sin Z): la
+// hora se lee del texto, porque pasarla por Date la convertía a la zona del navegador.
+const timeOfIso = (iso: string): string => iso.split('T')[1]?.slice(0, 5) ?? '';
 
 function formatEndReason(raw?: string | null): string {
   if (!raw || raw === '—') return '—';
@@ -743,6 +748,9 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   const [exportEndDate, setExportEndDate] = React.useState('');
   const [exportStartTime, setExportStartTime] = React.useState('');
   const [exportEndTime, setExportEndTime] = React.useState('');
+  // Agente y estado del export: arrancan con los de la tabla y se pueden cambiar en el modal
+  const [exportAgentId, setExportAgentId] = React.useState<string | null>(null);
+  const [exportStatus, setExportStatus] = React.useState<string | null>(null);
   const [exportLoading, setExportLoading] = React.useState(false);
   const [exportError, setExportError] = React.useState<string | null>(null);
   
@@ -1499,23 +1507,24 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   const openExportModal = () => {
     // Prefill con rango actual si existe
     if (startDate) {
-      const d = new Date(startDate);
       setExportStartDate(startDate.split('T')[0] || '');
-      setExportStartTime(`${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`);
+      setExportStartTime(timeOfIso(startDate));
     } else {
       setExportStartDate('');
       setExportStartTime('');
     }
     if (endDate) {
-      const d = new Date(endDate);
       setExportEndDate(endDate.split('T')[0] || '');
-      setExportEndTime(`${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`);
+      setExportEndTime(timeOfIso(endDate));
     } else {
       setExportEndDate('');
       setExportEndTime('');
     }
     setExportError(null);
     
+    setExportAgentId(agentIdFilter);
+    setExportStatus(statusFilter);
+
     // Validar y cargar metadata del session storage al abrir el modal
     try {
       const storedMetadata = sessionStorage.getItem('metadata_llamadas');
@@ -1616,7 +1625,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       };
       if (includeDynamicVariables) params.include_dynamic_variables = true;
       if (includePostCallAnalysis) params.include_post_call_analysis = true;
-      if (statusFilter) params.status = statusFilter;
+      if (exportStatus) params.status = exportStatus;
       
       // Agregar filtro de número de teléfono (normalizar el número)
       if (phoneNumberFilter) {
@@ -1647,7 +1656,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       }
 
       // El resto de los filtros de la tabla: sin esto el export traía todo el rango
-      if (agentIdFilter) params.agent_id = agentIdFilter;
+      if (exportAgentId) params.agent_id = exportAgentId;
       if (searchTerm && searchTerm.trim()) params.call_id = searchTerm.trim();
       Object.assign(params, durationParams());
       
@@ -1718,12 +1727,12 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   // Opciones del filtro "Agente": todos los agentes con llamadas del cliente, pedidos al
   // backend al abrir el filtro (o si ya hay uno aplicado). Antes salían solo de las
   // llamadas cargadas en la tabla, así que a menudo aparecía uno solo y con el id crudo.
-  const [callAgents, setCallAgents] = React.useState<{ agent_id: string; name: string }[] | null>(null);
+  const [callAgents, setCallAgents] = React.useState<CallAgent[] | null>(null);
   const [callAgentsLoading, setCallAgentsLoading] = React.useState(false);
   const callAgentsRequested = React.useRef<string | null>(null);
   const agentSectionOpen = expandedFilterSections.has('agente');
   React.useEffect(() => {
-    if (!clientId || !(agentSectionOpen || agentIdFilter)) return;
+    if (!clientId || !(agentSectionOpen || agentIdFilter || showExportModal)) return;
     if (callAgentsRequested.current === clientId) return;
     callAgentsRequested.current = clientId;
     setCallAgentsLoading(true);
@@ -1731,7 +1740,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       .then(setCallAgents)
       .catch(() => { callAgentsRequested.current = null; }) // se reintenta al volver a abrir
       .finally(() => setCallAgentsLoading(false));
-  }, [clientId, agentSectionOpen, agentIdFilter]);
+  }, [clientId, agentSectionOpen, agentIdFilter, showExportModal]);
   React.useEffect(() => { setCallAgents(null); callAgentsRequested.current = null; }, [clientId]);
 
   const uniqueAgents = React.useMemo(() => {
@@ -1757,10 +1766,25 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   // o hay llamadas más nuevas que la caché de 30 min).
   const agentOptions = React.useMemo(() => {
     const byId = new Map<string, string>();
-    (callAgents ?? []).forEach(a => byId.set(a.agent_id, a.name || a.agent_id));
-    uniqueAgents.forEach(id => { if (!byId.has(id)) byId.set(id, id); });
+    const known = new Set<string>();
+    (callAgents ?? []).forEach(a => {
+      byId.set(a.agent_id, a.name || a.agent_id);
+      (a.aliases ?? [a.agent_id]).forEach(id => known.add(id));
+    });
+    uniqueAgents.forEach(id => { if (!known.has(id)) byId.set(id, id); });
     return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   }, [callAgents, uniqueAgents]);
+
+  // Filtros de la tabla que también recortan el CSV y no se eligen en el modal de exportar
+  const exportExtraFilters = [
+    disconnectionReasonFilter && `motivo ${formatEndReason(disconnectionReasonFilter)}`,
+    durationFilter && `duración ${durationOperator === 'gt' ? '>' : durationOperator === 'lt' ? '<' : '='} ${durationMinutes} min`,
+    phoneNumberFilter && `teléfono ${phoneNumberFilter}`,
+    interestFilter && `interés ${interestFilter}`,
+    tipoViviendaFilter && `vivienda ${tipoViviendaFilter}`,
+    appliedDatabaseFilter.trim() && `base de datos ${appliedDatabaseFilter.trim()}`,
+    searchTerm.trim() && `ID ${searchTerm.trim()}`,
+  ].filter(Boolean) as string[];
 
   // Calcular el recuento de filtros unificados activos
   const activeUnifiedFiltersCount = React.useMemo(() => {
@@ -2065,14 +2089,12 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     
     // Extraer la hora de las fechas existentes si están en formato ISO
     if (startDate && startDate.includes('T')) {
-      const startDateTime = new Date(startDate);
-      setTempStartTime(startDateTime.toTimeString().slice(0, 5));
+      setTempStartTime(timeOfIso(startDate));
     } else {
       setTempStartTime('');
     }
     if (endDate && endDate.includes('T')) {
-      const endDateTime = new Date(endDate);
-      setTempEndTime(endDateTime.toTimeString().slice(0, 5));
+      setTempEndTime(timeOfIso(endDate));
     } else {
       setTempEndTime('');
     }
@@ -3430,6 +3452,47 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                 </div>
               </div>
 
+              {/* Agente y estado */}
+              <div>
+                <h4 className="text-md font-medium text-gray-800 mb-3">Qué llamadas exportar</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="export-agent" className="block text-sm font-medium text-gray-700 mb-2">Agente</label>
+                    <select
+                      id="export-agent"
+                      value={exportAgentId ?? ''}
+                      onChange={(e) => setExportAgentId(e.target.value || null)}
+                      className="w-full h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700"
+                      disabled={exportLoading}
+                    >
+                      <option value="">{callAgentsLoading ? 'Cargando agentes…' : 'Todos los agentes'}</option>
+                      {agentOptions.map(agent => (
+                        <option key={agent.id} value={agent.id}>{agent.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="export-status" className="block text-sm font-medium text-gray-700 mb-2">Estado de la llamada</label>
+                    <select
+                      id="export-status"
+                      value={exportStatus ?? ''}
+                      onChange={(e) => setExportStatus(e.target.value || null)}
+                      className="w-full h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700"
+                      disabled={exportLoading}
+                    >
+                      <option value="">Todas (efectivas y fallidas)</option>
+                      <option value="efectiva">Solo efectivas</option>
+                      <option value="fallida">Solo fallidas</option>
+                    </select>
+                  </div>
+                </div>
+                {exportExtraFilters.length > 0 && (
+                  <p className="mt-2 text-xs text-slate-500">
+                    También se aplican los filtros de la tabla: {exportExtraFilters.join(' · ')}.
+                  </p>
+                )}
+              </div>
+
               {/* Selección de columnas */}
               <div>
                 <h4 className="text-md font-medium text-gray-800 mb-3">Columnas a exportar</h4>
@@ -3558,6 +3621,8 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                   setExportEndDate('');
                   setExportStartTime('');
                   setExportEndTime('');
+                  setExportAgentId(null);
+                  setExportStatus(null);
                   setExportError(null);
                   setIncludeDynamicVariables(true);
                   setIncludePostCallAnalysis(true);
