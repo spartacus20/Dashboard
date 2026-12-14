@@ -580,7 +580,7 @@ export async function exportCallReport(params: {
   client_id: string;
   report: { bot?: string; vertical?: string; message?: string };
   [filter: string]: unknown;
-}): Promise<{ blob: Blob; filename: string; total: number; partial: boolean }> {
+}): Promise<{ blob: Blob; filename: string; total: number | null; partial: boolean }> {
   const response = await fetch(`${BASE_URL}/api/calls/export-calls-with-columns`, {
     method: 'POST',
     headers: await authHeaders(),
@@ -590,12 +590,18 @@ export async function exportCallReport(params: {
     const errorText = await response.text();
     throw new Error(`No se pudo generar el reporte (${response.status}) ${errorText}`);
   }
+  // Un backend sin el reporte responde el JSON del CSV: mejor decirlo que bajar un archivo roto.
+  if (!/spreadsheetml/.test(response.headers.get('Content-Type') || '')) {
+    throw new Error('El servidor todavía no tiene el reporte por llamada. Falta desplegar el backend.');
+  }
   const disposition = response.headers.get('Content-Disposition') || '';
+  // null si el navegador no deja leer el total (CORS): en ese caso no se puede decir que esté vacío.
+  const totalHeader = response.headers.get('X-Total-Count');
   const filename = /filename="([^"]+)"/.exec(disposition)?.[1] || `reporte_llamadas_${new Date().toISOString().slice(0, 10)}.xlsx`;
   return {
     blob: await response.blob(),
     filename,
-    total: Number(response.headers.get('X-Total-Count') || 0),
+    total: totalHeader === null ? null : Number(totalHeader),
     partial: response.headers.get('X-Export-Partial') === '1',
   };
 }

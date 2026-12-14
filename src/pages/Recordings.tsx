@@ -1692,7 +1692,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
         const { columns: _columns, include_dynamic_variables: _vars, include_post_call_analysis: _analysis, ...filters } = params;
         try { localStorage.setItem(reportFieldsKey, JSON.stringify(reportFields)); } catch { /* sin almacenamiento */ }
         const report = await exportCallReport({ ...filters, client_id: clientId, report: reportFields });
-        if (!report.total) {
+        if (report.total === 0) {
           setExportError('No hay llamadas en el rango seleccionado.');
           return;
         }
