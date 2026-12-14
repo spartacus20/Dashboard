@@ -572,6 +572,34 @@ export async function getCallCountForNumber(
   return response.json();
 }
 
+/**
+ * Reporte por llamada en Excel (una hoja por campaña). Lo arma el backend con los mismos
+ * filtros que el CSV; bot, vertical y código de mensaje los escribe quien exporta.
+ */
+export async function exportCallReport(params: {
+  client_id: string;
+  report: { bot?: string; vertical?: string; message?: string };
+  [filter: string]: unknown;
+}): Promise<{ blob: Blob; filename: string; total: number; partial: boolean }> {
+  const response = await fetch(`${BASE_URL}/api/calls/export-calls-with-columns`, {
+    method: 'POST',
+    headers: await authHeaders(),
+    body: JSON.stringify({ ...params, format: 'reporte_llamadas' }),
+  });
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`No se pudo generar el reporte (${response.status}) ${errorText}`);
+  }
+  const disposition = response.headers.get('Content-Disposition') || '';
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] || `reporte_llamadas_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  return {
+    blob: await response.blob(),
+    filename,
+    total: Number(response.headers.get('X-Total-Count') || 0),
+    partial: response.headers.get('X-Export-Partial') === '1',
+  };
+}
+
 export async function exportCallsWithColumns(
   apiKey: string,
   params: {

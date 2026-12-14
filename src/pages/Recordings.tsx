@@ -6,7 +6,7 @@ import { useCallsContext } from '../context/CallsContext';
 import { useDashboardRoute, navigateDashboard } from '../lib/dashboardRoute';
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
-import { listCalls, exportCallsWithColumns, fetchAgents, createPhoneCall, getCallTranscript, getAudioUrl, getCallAgents } from '../api';
+import { listCalls, exportCallsWithColumns, exportCallReport, fetchAgents, createPhoneCall, getCallTranscript, getAudioUrl, getCallAgents } from '../api';
 import type { CallAgent } from '../api';
 import { NO_CAMPAIGN, campaignLabel, useCallCampaigns } from '../hooks/useCallCampaigns';
 import { CampaignList } from '../components/CampaignFilter';
@@ -760,6 +760,10 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   const [exportStatus, setExportStatus] = React.useState<string | null>(null);
   const [exportLoading, setExportLoading] = React.useState(false);
   const [exportError, setExportError] = React.useState<string | null>(null);
+  // Formato: CSV con columnas a elegir, o el reporte por llamada en Excel (una hoja por campaña)
+  const [exportFormat, setExportFormat] = React.useState<'csv' | 'reporte'>('csv');
+  // Columnas fijas del reporte: no salen de los datos, se recuerdan por cliente en este navegador
+  const [reportFields, setReportFields] = React.useState({ bot: '', vertical: '', message: '1' });
   
   // Estados para selección de columnas en exportación
   const [exportColumns, setExportColumns] = React.useState({
@@ -1574,8 +1578,20 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     setShowExportModal(true);
   };
 
-  // Confirmar exportación: traer todas las llamadas sin paginación y exportar CSV
+  const reportFieldsKey = `reporte_llamadas:${clientId}`;
+  React.useEffect(() => {
+    if (!clientId) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(`reporte_llamadas:${clientId}`) || 'null');
+      setReportFields(saved && typeof saved === 'object' ? { bot: '', vertical: '', message: '1', ...saved } : { bot: '', vertical: '', message: '1' });
+    } catch {
+      setReportFields({ bot: '', vertical: '', message: '1' });
+    }
+  }, [clientId]);
+
+  // Confirmar exportación: traer todas las llamadas sin paginación y exportar CSV (o el reporte en Excel)
   const confirmExport = async () => {
+    const isReport = exportFormat === 'reporte';
     if (!apiKey || !clientId) {
       setExportError('Falta autenticación o cliente.');
       return;
@@ -1591,7 +1607,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       .filter(([_, selected]) => selected)
       .map(([column, _]) => column);
     
-    if (selectedColumns.length === 0) {
+    if (!isReport && selectedColumns.length === 0) {
       setExportError('Selecciona al menos una columna para exportar.');
       return;
     }
@@ -1670,6 +1686,30 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       
       if (startISO) params.fecha_inicio = startISO;
       if (endISO) params.fecha_fin = endISO;
+
+      if (isReport) {
+        // Mismos filtros; las columnas y los datos del proveedor los decide el backend.
+        const { columns: _columns, include_dynamic_variables: _vars, include_post_call_analysis: _analysis, ...filters } = params;
+        try { localStorage.setItem(reportFieldsKey, JSON.stringify(reportFields)); } catch { /* sin almacenamiento */ }
+        const report = await exportCallReport({ ...filters, client_id: clientId, report: reportFields });
+        if (!report.total) {
+          setExportError('No hay llamadas en el rango seleccionado.');
+          return;
+        }
+        const url = URL.createObjectURL(report.blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = report.filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setShowExportModal(false);
+        if (report.partial) {
+          toast.warning('El reporte se descargó, pero algunas llamadas pueden venir sin su análisis. Probá de nuevo, o con un rango de fechas más corto.');
+        }
+        return;
+      }
 
       // Usar el nuevo endpoint con columnas seleccionadas
       const allResp = await exportCallsWithColumns(apiKey, params);
@@ -3459,7 +3499,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-4xl mx-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold">Exportar CSV - Seleccionar columnas y rango</h3>
+              <h3 className="text-lg font-semibold">Exportar llamadas</h3>
               <button
                 onClick={() => setShowExportModal(false)}
                 className="text-gray-500 hover:text-gray-700"
@@ -3470,6 +3510,36 @@ export function Recordings({ onNavigate }: RecordingsProps) {
             </div>
 
             <div className="space-y-6">
+              {/* Formato del archivo */}
+              <div>
+                <h4 className="text-md font-medium text-gray-800 mb-3">Formato</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {([
+                    ['csv', 'CSV con columnas a elegir', 'Los datos de cada llamada, con las variables y el análisis que elijas.'],
+                    ['reporte', 'Reporte por llamada (Excel)', 'Una hoja por campaña con estado, tipo de contestador, humano confirmado y oferta entregada.'],
+                  ] as const).map(([value, title, hint]) => (
+                    <label
+                      key={value}
+                      className={`flex items-start gap-2 border rounded-lg p-3 cursor-pointer ${exportFormat === value ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`}
+                    >
+                      <input
+                        type="radio"
+                        name="export-format"
+                        value={value}
+                        checked={exportFormat === value}
+                        onChange={() => setExportFormat(value)}
+                        className="mt-0.5 text-blue-600 focus:ring-blue-500"
+                        disabled={exportLoading}
+                      />
+                      <span className="text-sm text-slate-700">
+                        <span className="font-medium">{title}</span>
+                        <span className="block text-xs text-gray-500">{hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
               {/* Selección de fechas */}
               <div>
                 <h4 className="text-md font-medium text-gray-800 mb-3">Rango de fechas</h4>
@@ -3560,6 +3630,35 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                 )}
               </div>
 
+              {exportFormat === 'reporte' && (
+                <div>
+                  <h4 className="text-md font-medium text-gray-800 mb-1">Datos fijos del reporte</h4>
+                  <p className="text-xs text-gray-500 mb-3">Se repiten en todas las filas. Quedan guardados para la próxima vez.</p>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {([
+                      ['bot', 'Nombre del bot', 'Ej. GEDC_MELI_BR_VOZ_Sellers_OUT'],
+                      ['vertical', 'Vertical', 'Ej. Sellers'],
+                      ['message', 'Código de mensaje', 'Ej. 1'],
+                    ] as const).map(([key, title, placeholder]) => (
+                      <div key={key}>
+                        <label htmlFor={`report-${key}`} className="block text-sm font-medium text-gray-700 mb-2">{title}</label>
+                        <Input
+                          id={`report-${key}`}
+                          value={reportFields[key]}
+                          placeholder={placeholder}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setReportFields({ ...reportFields, [key]: e.target.value })}
+                          disabled={exportLoading}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-xs text-gray-500 mt-3">
+                    Con miles de llamadas puede tardar hasta un minuto y medio: el análisis de cada llamada se consulta al proveedor al exportar.
+                  </p>
+                </div>
+              )}
+
+              {exportFormat === 'csv' && (<>
               {/* Selección de columnas */}
               <div>
                 <h4 className="text-md font-medium text-gray-800 mb-3">Columnas a exportar</h4>
@@ -3675,6 +3774,8 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                   </span>
                 </label>
               </div>
+
+              </>)}
 
               {exportError && (
                 <div className="text-red-600 text-sm">{exportError}</div>
