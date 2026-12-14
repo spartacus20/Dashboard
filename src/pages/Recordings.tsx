@@ -1,4 +1,5 @@
 import React from 'react';
+import { toast } from 'sonner';
 import { Play, Pause, Download, Clock, ChevronDown, ChevronUp, Search, X, Phone, ChevronLeft, ChevronRight, ListFilter, PhoneOff, RefreshCw, PhoneCall, Plus, User, Send, CalendarDays } from 'lucide-react';
 import type { DetailedRetellCall, FilterCriteria, RetellAgent, RetellPhoneNumber } from '../types';
 import { useCallsContext } from '../context/CallsContext';
@@ -8,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card"
 import { listCalls, exportCallsWithColumns, fetchAgents, createPhoneCall, getCallTranscript, getAudioUrl, getCallAgents } from '../api';
 import type { CallAgent } from '../api';
 import { NO_CAMPAIGN, campaignLabel, useCallCampaigns } from '../hooks/useCallCampaigns';
+import { CampaignList } from '../components/CampaignFilter';
 import { RECORDINGS_PAGE_SIZE, RECORDINGS_PAGE_SIZE_OPTIONS } from '../lib/constants';
 
 // Formatea el motivo de fin/desconexión crudo (ej. "agent_hangup") a texto
@@ -784,9 +786,9 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   const [metadataFields, setMetadataFields] = React.useState<Record<string, boolean>>({});
   const [availableMetadataFields, setAvailableMetadataFields] = React.useState<string[]>([]);
 
-  // Variables dinámicas del agente: se piden a Retell al exportar, no se guardan en call_logs
+  // Variables dinámicas del agente: se piden a Retell o CallShift al exportar, no se guardan en call_logs
   const [includeDynamicVariables, setIncludeDynamicVariables] = React.useState(true);
-  // Análisis post-llamada (custom_analysis_data de Retell): mismo mecanismo, columnas aparte
+  // Análisis post-llamada: mismo mecanismo, columnas aparte
   const [includePostCallAnalysis, setIncludePostCallAnalysis] = React.useState(true);
 
   // Cargar campos de metadata del session storage. Re-ejecutar cuando cambia clientId para traer siempre el del cliente actual
@@ -1352,7 +1354,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       columnLabels[`metadata_${field}`] = `Metadata - ${field}`;
     });
 
-    // Datos traídos de Retell (variables del agente y análisis post-llamada): una columna
+    // Datos traídos del proveedor (variables del agente y análisis post-llamada): una columna
     // por cada clave que aparezca en alguna llamada, en el orden en que aparecen por primera vez
     const retellColumnGroups = [
       { field: 'dynamic_variables', prefix: 'variable_', label: 'Variable' },
@@ -1684,6 +1686,10 @@ export function Recordings({ onNavigate }: RecordingsProps) {
 
       buildCsvAndDownloadWithColumns(finalData as any, selectedColumns, selectedMetadataFields);
       setShowExportModal(false);
+      // El archivo se baja igual; si no se pudieron traer todos los datos extra, se avisa.
+      if (allResp.retell_data?.partial || allResp.retell_data?.errors?.length) {
+        toast.warning('El CSV se descargó, pero algunas llamadas pueden venir sin sus variables o su análisis. Probá de nuevo, o con un rango de fechas más corto.');
+      }
     } catch (err: any) {
       setExportError(err?.message || 'Error al exportar.');
     } finally {
@@ -2585,23 +2591,20 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                           >
                             <div className="flex items-center gap-2">
                               <span className="text-sm font-medium text-slate-700">Campaña</span>
-                              {campaignFilter && <span className="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block" />}
+                              {campaignFilter && <span className="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block shrink-0" />}
+                              {campaignFilter && !open && <span className="truncate text-xs text-blue-600" title={campaignName}>{campaignName}</span>}
                             </div>
                             <span className="text-slate-400 text-base leading-none">{open ? '−' : '+'}</span>
                           </button>
                           {open && (
-                            <div className="px-4 pb-3">
-                              <Select
-                                value={campaignFilter || "all"}
-                                onValueChange={(value) => handleCampaignFilter(value === "all" ? null : value)}
-                                className="w-full"
-                              >
-                                <SelectItem value="all">Todas las campañas</SelectItem>
-                                <SelectItem value={NO_CAMPAIGN}>Sin campaña</SelectItem>
-                                {campaigns.map(c => (
-                                  <SelectItem key={c.id} value={c.id}>{campaignLabel(c)}</SelectItem>
-                                ))}
-                              </Select>
+                            <div className="px-3 pb-3">
+                              <CampaignList
+                                campaigns={campaigns}
+                                value={campaignFilter ?? ''}
+                                onChange={(value) => handleCampaignFilter(value || null)}
+                                autoFocus
+                                listClassName="max-h-52"
+                              />
                             </div>
                           )}
                         </div>
@@ -3637,7 +3640,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                 </div>
               ) : null}
 
-              {/* Variables dinámicas del agente (se consultan a Retell al exportar) */}
+              {/* Variables dinámicas del agente (se consultan al proveedor al exportar) */}
               <div className="flex items-start border border-gray-200 rounded-lg p-4">
                 <input
                   type="checkbox"
@@ -3650,12 +3653,12 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                 <label htmlFor="export-dynamic-variables" className="ml-2 text-sm text-slate-700">
                   <span className="font-medium">Variables del agente</span>
                   <span className="block text-xs text-gray-500">
-                    Agrega una columna por cada variable que recibió el agente en la llamada. Puede tardar unos segundos más.
+                    Agrega una columna por cada variable que recibió el agente en la llamada (las columnas del CSV de la campaña).
                   </span>
                 </label>
               </div>
 
-              {/* Análisis post-llamada (custom_analysis_data, se consulta a Retell al exportar) */}
+              {/* Análisis post-llamada (se consulta al proveedor al exportar) */}
               <div className="flex items-start border border-gray-200 rounded-lg p-4">
                 <input
                   type="checkbox"
@@ -3668,7 +3671,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                 <label htmlFor="export-post-call-analysis" className="ml-2 text-sm text-slate-700">
                   <span className="font-medium">Análisis post-llamada</span>
                   <span className="block text-xs text-gray-500">
-                    Agrega una columna por cada dato del análisis que se genera al terminar la llamada. Puede tardar unos segundos más.
+                    Agrega una columna por cada dato del análisis que se genera al terminar la llamada. Con miles de llamadas, la exportación puede tardar hasta un minuto y medio.
                   </span>
                 </label>
               </div>

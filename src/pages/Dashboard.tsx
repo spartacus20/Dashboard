@@ -80,7 +80,8 @@ import { SimplePieChart } from "../components/dashboard/charts/SimplePieChart";
 import { TimePeriodSelector } from "../components/dashboard/TimePeriodSelector";
 import { getMetadata, getUserTimezone } from "../lib/supabase";
 import { useCallsContext } from "../context/CallsContext";
-import { NO_CAMPAIGN, campaignLabel, useCallCampaigns } from "../hooks/useCallCampaigns";
+import { NO_CAMPAIGN, useCallCampaigns } from "../hooks/useCallCampaigns";
+import { CampaignFilter } from "../components/CampaignFilter";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 // Helpers de zona horaria (Europa/Madrid)
@@ -1741,21 +1742,13 @@ export function Dashboard({
 
           {campaigns.length > 0 && (
             <div className="flex items-center gap-2">
-              <label htmlFor="campaignFilter" className="text-sm font-medium text-slate-700">
-                Campaña:
-              </label>
-              <select
-                id="campaignFilter"
+              <span className="text-sm font-medium text-slate-700">Campaña:</span>
+              <CampaignFilter
+                campaigns={campaigns}
                 value={campaignFilter}
-                onChange={(e) => handleCampaignChange(e.target.value)}
-                className="h-10 w-64 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">Todas las campañas</option>
-                <option value={NO_CAMPAIGN}>Sin campaña</option>
-                {campaigns.map((c) => (
-                  <option key={c.id} value={c.id}>{campaignLabel(c)}</option>
-                ))}
-              </select>
+                onChange={handleCampaignChange}
+                className="w-64 max-w-full"
+              />
             </div>
           )}
 

@@ -600,7 +600,7 @@ export async function exportCallsWithColumns(
   calls: any[];
   total_llamadas: number;
   columns_selected: string[];
-  retell_data?: { found: number; missing: number; ms: number; errors: string[] };
+  retell_data?: { found: number; missing: number; ms: number; partial?: boolean; errors: string[] };
 }> {
   try {
     if (!params?.client_id) {
