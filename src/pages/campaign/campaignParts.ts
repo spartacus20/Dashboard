@@ -74,7 +74,7 @@ export function makeBlankPart(detectedTz: string): CampaignPart {
     windowEnd: '20:00',
     timezone: detectedTz,
     maxConcurrency: '',
-    retriesOn: true,
+    retriesOn: false, // apagados: volver a llamar (y gastar créditos) tiene que ser una decisión explícita
     maxRetries: '2', // 2 reintentos = hasta 3 llamadas (la inicial + 2 reintentos) — mismo volumen que el default viejo
     delayVoicemailMin: '240',
     delayNoAnswerMin: '120',
