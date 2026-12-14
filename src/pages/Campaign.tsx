@@ -38,7 +38,7 @@ export function Campaign({ onNavigate: _onNavigate }: CampaignProps) {
   // Campañas programadas (servicio propio de lotes): solo clientes con el flag habilitado.
   const showBatchCampaigns = canAccessBatchCampaigns();
   // Créditos prepago: el refresco periódico mantiene al día "sin créditos" y las campañas
-  // pausadas por saldo (al recargar NO se reanudan solas; las reanuda una persona).
+  // pausadas por saldo (al recargar se reanudan solas solo con la recarga automática activa).
   const creditsState = useCredits(clientId, { pollMs: 60_000 });
   const { credits } = creditsState;
   // Clientes con créditos no pueden usar el batch nativo de Retell (no se puede pausar al
@@ -224,8 +224,8 @@ export function Campaign({ onNavigate: _onNavigate }: CampaignProps) {
           <AlertCircle className={`h-4 w-4 mt-0.5 shrink-0 ${credits.blocked ? 'text-red-500' : 'text-orange-500'}`} />
           <span>
             {credits.blocked
-              ? 'Sin créditos: no se pueden lanzar llamadas y las campañas en curso se pausaron. Contactá a soporte para recargar.'
-              : `Hay ${credits.paused_campaigns.length === 1 ? '1 campaña pausada' : `${credits.paused_campaigns.length} campañas pausadas`} por falta de créditos. Al recargar no se reanudan solas: reanudalas cuando quieras.`}
+              ? 'Sin créditos: no se pueden lanzar llamadas y las campañas en curso se pausaron. Recargá desde la sección Créditos.'
+              : `Hay ${credits.paused_campaigns.length === 1 ? '1 campaña pausada' : `${credits.paused_campaigns.length} campañas pausadas`} por falta de créditos. Con la recarga automática activa se reanudan solas al volver a tener saldo; si no, reanudalas cuando quieras.`}
           </span>
         </div>
       )}

@@ -220,7 +220,7 @@ export function Creditos() {
               <li key={`${c.provider}:${c.campaign_id}`}>{c.campaign_name || c.campaign_id}</li>
             ))}
           </ul>
-          <p className="mt-1 text-xs text-orange-700">Al recargar no se reanudan solas: reanúdalas desde Campañas.</p>
+          <p className="mt-1 text-xs text-orange-700">Con la recarga automática activa se reanudan solas al volver a tener saldo; si no, reanúdalas desde Campañas.</p>
         </div>
       )}
 
