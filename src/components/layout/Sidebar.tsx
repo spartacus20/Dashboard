@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import {
   BarChart3,
   Wallet,
+  Coins,
   Mic,
   Menu,
   X,
@@ -778,6 +779,20 @@ export function Sidebar({
             >
               <Wallet className="w-5 h-5 shrink-0 transition-transform group-hover:scale-110" />
               Presupuesto
+            </button>
+          )}
+          {credits && (
+            <button
+              ref={(el) => { if (el && currentPage === "creditos") el.scrollIntoView({ block: "nearest" }); }}
+              onClick={() => { navigateWithParams("creditos"); }}
+              className={`group flex w-full items-center gap-2 px-4 py-2 ${
+                currentPage === "creditos"
+                  ? "text-white bg-[#0a2a5a] border border-[#1e4a8a]"
+                  : "text-gray-300 hover:bg-[#0a2a5a]"
+              } rounded-lg`}
+            >
+              <Coins className="w-5 h-5 shrink-0 transition-transform group-hover:scale-110" />
+              Créditos
             </button>
           )}
         </nav>
