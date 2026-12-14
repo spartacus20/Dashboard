@@ -21,6 +21,33 @@ const END_REASON_ACRONYMS = new Set(['llm', 'api', 'ivr', 'sip', 'dtmf', 'tts', 
 // hora se lee del texto, porque pasarla por Date la convertía a la zona del navegador.
 const timeOfIso = (iso: string): string => iso.split('T')[1]?.slice(0, 5) ?? '';
 
+// Columnas del reporte por llamada (mismas keys que services/callReport.js del backend).
+// Las primeras 16 son las del reporte original de gedco; las opcionales arrancan sin marcar.
+const REPORT_COLUMNS: { key: string; label: string; optional?: boolean }[] = [
+  { key: 'bot', label: 'Nombre del Bot' },
+  { key: 'vertical', label: 'Vertical' },
+  { key: 'campaign', label: 'Nombre Campaña' },
+  { key: 'date', label: 'Fecha' },
+  { key: 'time', label: 'Hora' },
+  { key: 'code', label: 'Codigo (cust_id)' },
+  { key: 'phone', label: 'Telefono' },
+  { key: 'seconds', label: 'Duración (en Segundos)' },
+  { key: 'estado', label: 'Estado (resultado)' },
+  { key: 'motivo', label: 'Motivo_No_Interes' },
+  { key: 'product', label: 'Tipo_Producto' },
+  { key: 'message', label: 'Cod_Mensaje' },
+  { key: 'call_id', label: 'Call_ID' },
+  { key: 'contestador', label: 'Tipo_Contestador' },
+  { key: 'humano', label: 'Humano_Confirmado' },
+  { key: 'oferta', label: 'Oferta_Entregada' },
+  { key: 'agent', label: 'Agente', optional: true },
+  { key: 'summary', label: 'Resumen', optional: true },
+  { key: 'recording', label: 'Grabación', optional: true },
+];
+const DEFAULT_REPORT_COLUMNS = REPORT_COLUMNS.filter((c) => !c.optional).map((c) => c.key);
+type ReportFields = { bot: string; vertical: string; message: string; columns: string[]; extra: string[] };
+const defaultReportFields = (): ReportFields => ({ bot: '', vertical: '', message: '1', columns: DEFAULT_REPORT_COLUMNS, extra: [] });
+
 function formatEndReason(raw?: string | null): string {
   if (!raw || raw === '—') return '—';
   const words = String(raw).trim().split(/[_\-\s]+/).filter(Boolean);
@@ -763,7 +790,9 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   // Formato: CSV con columnas a elegir, o el reporte por llamada en Excel (una hoja por campaña)
   const [exportFormat, setExportFormat] = React.useState<'csv' | 'reporte'>('csv');
   // Columnas fijas del reporte: no salen de los datos, se recuerdan por cliente en este navegador
-  const [reportFields, setReportFields] = React.useState({ bot: '', vertical: '', message: '1' });
+  const [reportFields, setReportFields] = React.useState<ReportFields>(defaultReportFields);
+  // Texto que se está escribiendo para agregar una columna extra (variable del agente o dato del análisis)
+  const [extraColumnDraft, setExtraColumnDraft] = React.useState('');
   
   // Estados para selección de columnas en exportación
   const [exportColumns, setExportColumns] = React.useState({
@@ -1583,9 +1612,20 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     if (!clientId) return;
     try {
       const saved = JSON.parse(localStorage.getItem(`reporte_llamadas:${clientId}`) || 'null');
-      setReportFields(saved && typeof saved === 'object' ? { bot: '', vertical: '', message: '1', ...saved } : { bot: '', vertical: '', message: '1' });
+      const base = defaultReportFields();
+      if (!saved || typeof saved !== 'object') {
+        setReportFields(base);
+      } else {
+        const known = new Set(REPORT_COLUMNS.map((c) => c.key));
+        setReportFields({
+          ...base,
+          ...saved,
+          columns: Array.isArray(saved.columns) ? saved.columns.filter((k: unknown) => known.has(String(k))) : base.columns,
+          extra: Array.isArray(saved.extra) ? saved.extra.map(String) : [],
+        });
+      }
     } catch {
-      setReportFields({ bot: '', vertical: '', message: '1' });
+      setReportFields(defaultReportFields());
     }
   }, [clientId]);
 
@@ -1607,6 +1647,10 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       .filter(([_, selected]) => selected)
       .map(([column, _]) => column);
     
+    if (isReport && reportFields.columns.length === 0 && reportFields.extra.length === 0) {
+      setExportError('Elegí al menos una columna para el reporte.');
+      return;
+    }
     if (!isReport && selectedColumns.length === 0) {
       setExportError('Selecciona al menos una columna para exportar.');
       return;
@@ -1691,7 +1735,9 @@ export function Recordings({ onNavigate }: RecordingsProps) {
         // Mismos filtros; las columnas y los datos del proveedor los decide el backend.
         const { columns: _columns, include_dynamic_variables: _vars, include_post_call_analysis: _analysis, ...filters } = params;
         try { localStorage.setItem(reportFieldsKey, JSON.stringify(reportFields)); } catch { /* sin almacenamiento */ }
-        const report = await exportCallReport({ ...filters, client_id: clientId, report: reportFields });
+        // Las columnas van en el orden del reporte, no en el que se fueron marcando.
+        const columns = REPORT_COLUMNS.map((c) => c.key).filter((k) => reportFields.columns.includes(k));
+        const report = await exportCallReport({ ...filters, client_id: clientId, report: { ...reportFields, columns } });
         if (report.total === 0) {
           setExportError('No hay llamadas en el rango seleccionado.');
           return;
@@ -2259,7 +2305,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
             className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 rounded-lg transition-colors text-white text-sm font-medium border border-transparent"
           >
             <Download className="h-4 w-4" />
-            Exportar CSV
+            Exportar
           </button>
 
           <div className="relative">
@@ -3658,6 +3704,92 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                 </div>
               )}
 
+              {exportFormat === 'reporte' && (
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <h4 className="text-md font-medium text-gray-800">Columnas del reporte</h4>
+                    <button
+                      type="button"
+                      onClick={() => setReportFields({ ...reportFields, columns: DEFAULT_REPORT_COLUMNS, extra: [] })}
+                      className="text-xs text-blue-600 hover:underline disabled:opacity-50"
+                      disabled={exportLoading}
+                    >
+                      Volver a las del reporte original
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3 max-h-60 overflow-y-auto border border-gray-200 rounded-lg p-4">
+                    {REPORT_COLUMNS.map(({ key, label }) => (
+                      <div key={key} className="flex items-center">
+                        <input
+                          type="checkbox"
+                          id={`report-column-${key}`}
+                          checked={reportFields.columns.includes(key)}
+                          onChange={() => setReportFields({
+                            ...reportFields,
+                            columns: reportFields.columns.includes(key)
+                              ? reportFields.columns.filter((k) => k !== key)
+                              : [...reportFields.columns, key],
+                          })}
+                          className="rounded bg-white border-slate-300 text-blue-600 focus:ring-blue-500"
+                          disabled={exportLoading}
+                        />
+                        <label htmlFor={`report-column-${key}`} className="ml-2 text-sm text-slate-700">{label}</label>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-3">
+                    <label htmlFor="report-extra-column" className="block text-sm font-medium text-gray-700 mb-1">Agregar otra columna</label>
+                    <p className="text-xs text-gray-500 mb-2">
+                      Una variable del agente o un dato del análisis, con el nombre que tiene en el CSV (ej. monto_disponible, avance_en_app). Va al final.
+                    </p>
+                    <form
+                      className="flex gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const name = extraColumnDraft.trim();
+                        if (!name) return;
+                        if (!reportFields.extra.some((x) => x.toLowerCase() === name.toLowerCase())) {
+                          setReportFields({ ...reportFields, extra: [...reportFields.extra, name] });
+                        }
+                        setExtraColumnDraft('');
+                      }}
+                    >
+                      <Input
+                        id="report-extra-column"
+                        value={extraColumnDraft}
+                        placeholder="Nombre de la variable o del dato"
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setExtraColumnDraft(e.target.value)}
+                        disabled={exportLoading}
+                      />
+                      <Button type="submit" variant="outline" disabled={exportLoading || !extraColumnDraft.trim()}>
+                        Agregar
+                      </Button>
+                    </form>
+                    {reportFields.extra.length > 0 && (
+                      <div className="flex flex-wrap gap-2 mt-2">
+                        {reportFields.extra.map((name) => (
+                          <span key={name} className="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-xs rounded-full pl-3 pr-1 py-1">
+                            {name}
+                            <button
+                              type="button"
+                              aria-label={`Quitar la columna ${name}`}
+                              onClick={() => setReportFields({ ...reportFields, extra: reportFields.extra.filter((x) => x !== name) })}
+                              className="rounded-full p-0.5 hover:bg-slate-200"
+                              disabled={exportLoading}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="mt-2 text-xs text-gray-500">
+                    Seleccionadas: {reportFields.columns.length + reportFields.extra.length} columnas
+                  </div>
+                </div>
+              )}
+
               {exportFormat === 'csv' && (<>
               {/* Selección de columnas */}
               <div>
@@ -3794,6 +3926,9 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                   setExportError(null);
                   setIncludeDynamicVariables(true);
                   setIncludePostCallAnalysis(true);
+                  // Columnas del reporte: las del original (bot, vertical y código quedan)
+                  setReportFields({ ...reportFields, columns: DEFAULT_REPORT_COLUMNS, extra: [] });
+                  setExtraColumnDraft('');
                   // Resetear columnas a valores por defecto
                   setExportColumns({
                     created_at: true,
@@ -3841,7 +3976,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                     Exportando...
                   </span>
                 ) : (
-                  'Exportar'
+                  exportFormat === 'reporte' ? 'Exportar Excel' : 'Exportar CSV'
                 )}
               </Button>
             </div>
