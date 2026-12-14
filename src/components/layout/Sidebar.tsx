@@ -783,7 +783,6 @@ export function Sidebar({
           )}
           {credits && (
             <button
-              ref={(el) => { if (el && currentPage === "creditos") el.scrollIntoView({ block: "nearest" }); }}
               onClick={() => { navigateWithParams("creditos"); }}
               className={`group flex w-full items-center gap-2 px-4 py-2 ${
                 currentPage === "creditos"
