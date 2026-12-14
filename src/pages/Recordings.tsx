@@ -7,6 +7,7 @@ import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { listCalls, exportCallsWithColumns, fetchAgents, createPhoneCall, getCallTranscript, getAudioUrl, getCallAgents } from '../api';
 import type { CallAgent } from '../api';
+import { NO_CAMPAIGN, campaignLabel, useCallCampaigns } from '../hooks/useCallCampaigns';
 import { RECORDINGS_PAGE_SIZE, RECORDINGS_PAGE_SIZE_OPTIONS } from '../lib/constants';
 
 // Formatea el motivo de fin/desconexión crudo (ej. "agent_hangup") a texto
@@ -671,6 +672,10 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   const [interestFilter, setInterestFilter] = React.useState<string | null>(null);
   const [tipoViviendaFilter, setTipoViviendaFilter] = React.useState<string | null>(null);
   const [agentIdFilter, setAgentIdFilter] = React.useState<string | null>(null);
+  // Campaña: id o NO_CAMPAIGN. Solo aparece si el cliente tiene campañas.
+  const [campaignFilter, setCampaignFilter] = React.useState<string | null>(null);
+  const campaigns = useCallCampaigns(clientId);
+  React.useEffect(() => { setCampaignFilter(null); }, [clientId]);
   
   // Estados para filtro de base de datos
   const [databaseFilter, setDatabaseFilter] = React.useState<string>('');
@@ -828,7 +833,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   const hasAnyActiveFilter = !!(searchTerm || startDate || endDate || statusFilter ||
     disconnectionReasonFilter || durationFilter || phoneNumberFilter ||
     sortOrderFilter !== 'DESC' || interestFilter || tipoViviendaFilter ||
-    agentIdFilter || appliedDatabaseFilter);
+    agentIdFilter || campaignFilter || appliedDatabaseFilter);
 
   let totalCallsDisplay: number | undefined = undefined;
   let totalCallsLabel: string = '';
@@ -887,7 +892,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       baseCalls = filteredCallsData;
     } else {
       // Si no hay filtros activos, usar las llamadas originales
-      const hasActiveFilters = searchTerm || statusFilter || durationFilter || startDate || endDate || phoneNumberFilter || sortOrderFilter !== 'DESC' || interestFilter || tipoViviendaFilter || agentIdFilter || disconnectionReasonFilter;
+      const hasActiveFilters = searchTerm || statusFilter || durationFilter || startDate || endDate || phoneNumberFilter || sortOrderFilter !== 'DESC' || interestFilter || tipoViviendaFilter || agentIdFilter || campaignFilter || disconnectionReasonFilter;
       if (!hasActiveFilters) {
         baseCalls = allCalls;
       } else {
@@ -897,7 +902,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     }
     
     return baseCalls;
-  }, [filteredCallsData, allCalls, searchTerm, statusFilter, durationFilter, startDate, endDate, phoneNumberFilter, sortOrderFilter, interestFilter, tipoViviendaFilter, agentIdFilter, disconnectionReasonFilter]);
+  }, [filteredCallsData, allCalls, searchTerm, statusFilter, durationFilter, startDate, endDate, phoneNumberFilter, sortOrderFilter, interestFilter, tipoViviendaFilter, agentIdFilter, campaignFilter, disconnectionReasonFilter]);
 
   // Calcular llamadas para la página actual basándose en filteredCalls
   const currentPageCalls = React.useMemo(() => {
@@ -909,7 +914,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   // Calcular número total de páginas basado en las llamadas filtradas
   const totalPages = React.useMemo(() => {
     // Verificar si hay filtros activos
-    const hasActiveFilters = searchTerm || statusFilter || durationFilter || startDate || endDate || phoneNumberFilter || sortOrderFilter !== 'DESC' || interestFilter || tipoViviendaFilter || agentIdFilter || disconnectionReasonFilter || appliedDatabaseFilter;
+    const hasActiveFilters = searchTerm || statusFilter || durationFilter || startDate || endDate || phoneNumberFilter || sortOrderFilter !== 'DESC' || interestFilter || tipoViviendaFilter || agentIdFilter || campaignFilter || disconnectionReasonFilter || appliedDatabaseFilter;
     
     // Si tenemos datos filtrados de la API, usar totalFilteredCalls si está disponible
     if (hasActiveFilters && totalFilteredCalls > 0) {
@@ -939,7 +944,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     
     // Fallback: calcular basado en las llamadas cargadas
     return Math.ceil(allCalls.length / itemsPerPage);
-  }, [filteredCallsData.length, totalFilteredPages, totalFilteredCalls, itemsPerPage, filteredCalls.length, searchTerm, statusFilter, durationFilter, startDate, endDate, phoneNumberFilter, sortOrderFilter, interestFilter, tipoViviendaFilter, agentIdFilter, disconnectionReasonFilter, appliedDatabaseFilter, contextTotalPages, allCalls.length]);
+  }, [filteredCallsData.length, totalFilteredPages, totalFilteredCalls, itemsPerPage, filteredCalls.length, searchTerm, statusFilter, durationFilter, startDate, endDate, phoneNumberFilter, sortOrderFilter, interestFilter, tipoViviendaFilter, agentIdFilter, campaignFilter, disconnectionReasonFilter, appliedDatabaseFilter, contextTotalPages, allCalls.length]);
 
   // Iniciar la carga de datos la primera vez que se monta el componente
   React.useEffect(() => {
@@ -1657,6 +1662,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
 
       // El resto de los filtros de la tabla: sin esto el export traía todo el rango
       if (exportAgentId) params.agent_id = exportAgentId;
+      if (campaignFilter) params.campaign_id = campaignFilter;
       if (searchTerm && searchTerm.trim()) params.call_id = searchTerm.trim();
       Object.assign(params, durationParams());
       
@@ -1705,6 +1711,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     setInterestFilter(null);
     setTipoViviendaFilter(null);
     setAgentIdFilter(null);
+    setCampaignFilter(null);
     setDatabaseFilter('');
     setAppliedDatabaseFilter('');
     setCurrentPage(1);
@@ -1776,7 +1783,24 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   }, [callAgents, uniqueAgents]);
 
   // Filtros de la tabla que también recortan el CSV y no se eligen en el modal de exportar
+  const selectedCampaign = campaigns.find(c => c.id === campaignFilter);
+  const campaignName = campaignFilter === NO_CAMPAIGN ? 'sin campaña' : selectedCampaign ? campaignLabel(selectedCampaign) : '';
+
+  // Al elegir una campaña, el rango pasa a ser desde que se lanzó hasta hoy: con "Hoy"
+  // puesto, una campaña de la semana pasada daría 0.
+  const handleCampaignFilter = (value: string | null) => {
+    setCampaignFilter(value);
+    setCurrentPage(1);
+    const launchedAt = campaigns.find(c => c.id === value)?.launched_at;
+    if (launchedAt) {
+      setDatePreset('custom');
+      setStartDate(`${new Date(launchedAt).toISOString().slice(0, 10)}T00:00:00`);
+      setEndDate(`${new Date().toISOString().slice(0, 10)}T23:59:59`);
+    }
+  };
+
   const exportExtraFilters = [
+    campaignFilter && `campaña ${campaignName}`,
     disconnectionReasonFilter && `motivo ${formatEndReason(disconnectionReasonFilter)}`,
     durationFilter && `duración ${durationOperator === 'gt' ? '>' : durationOperator === 'lt' ? '<' : '='} ${durationMinutes} min`,
     phoneNumberFilter && `teléfono ${phoneNumberFilter}`,
@@ -1796,10 +1820,11 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     if (interestFilter) count++;
     if (tipoViviendaFilter) count++;
     if (agentIdFilter) count++;
+    if (campaignFilter) count++;
     if (phoneNumberFilter) count++;
     if (searchTerm) count++;
     return count;
-  }, [statusFilter, disconnectionReasonFilter, durationFilter, sortOrderFilter, interestFilter, tipoViviendaFilter, agentIdFilter, phoneNumberFilter, searchTerm]);
+  }, [statusFilter, disconnectionReasonFilter, durationFilter, sortOrderFilter, interestFilter, tipoViviendaFilter, agentIdFilter, campaignFilter, phoneNumberFilter, searchTerm]);
 
   // Calcular el recuento total de filtros aplicados
   const activeFiltersCount = React.useMemo(() => {
@@ -1814,9 +1839,10 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     if (interestFilter) count++;
     if (tipoViviendaFilter) count++;
     if (agentIdFilter) count++;
+    if (campaignFilter) count++;
     if (appliedDatabaseFilter) count++;
     return count;
-  }, [searchTerm, datePreset, statusFilter, disconnectionReasonFilter, durationFilter, phoneNumberFilter, sortOrderFilter, interestFilter, tipoViviendaFilter, agentIdFilter, appliedDatabaseFilter]);
+  }, [searchTerm, datePreset, statusFilter, disconnectionReasonFilter, durationFilter, phoneNumberFilter, sortOrderFilter, interestFilter, tipoViviendaFilter, agentIdFilter, campaignFilter, appliedDatabaseFilter]);
 
 
   // Función para aplicar filtros usando la API list-calls
@@ -1825,7 +1851,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     
     // Verificar si hay algún filtro activo (ahora incluyendo disconnection_reason que se envía al backend)
     // Ahora también incluimos sortOrderFilter como filtro activo
-    const hasActiveFilters = searchTerm || statusFilter || durationFilter || startDate || endDate || phoneNumberFilter || sortOrderFilter !== 'DESC' || interestFilter || tipoViviendaFilter || agentIdFilter || disconnectionReasonFilter || appliedDatabaseFilter;
+    const hasActiveFilters = searchTerm || statusFilter || durationFilter || startDate || endDate || phoneNumberFilter || sortOrderFilter !== 'DESC' || interestFilter || tipoViviendaFilter || agentIdFilter || campaignFilter || disconnectionReasonFilter || appliedDatabaseFilter;
     
     if (!hasActiveFilters) {
       // Si no hay filtros, usar las llamadas originales
@@ -1888,6 +1914,8 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       }
       
       // Agregar filtro de agent_id
+      if (campaignFilter) params.campaign_id = campaignFilter;
+
       if (agentIdFilter) {
         params.agent_id = agentIdFilter;
         // console.log('🔍 Filtro de agente aplicado:', agentIdFilter);
@@ -1953,11 +1981,11 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     } finally {
       setLoadingFilters(false);
     }
-  }, [apiKey, clientId, searchTerm, statusFilter, durationFilter, startDate, endDate, phoneNumberFilter, sortOrderFilter, interestFilter, tipoViviendaFilter, agentIdFilter, disconnectionReasonFilter, appliedDatabaseFilter]);
+  }, [apiKey, clientId, searchTerm, statusFilter, durationFilter, startDate, endDate, phoneNumberFilter, sortOrderFilter, interestFilter, tipoViviendaFilter, agentIdFilter, campaignFilter, disconnectionReasonFilter, appliedDatabaseFilter]);
 
   // Efecto para cargar la página correcta cuando hay filtros aplicados y cambia currentPage
   React.useEffect(() => {
-    const hasActiveFilters = searchTerm || statusFilter || durationFilter || startDate || endDate || phoneNumberFilter || sortOrderFilter !== 'DESC' || interestFilter || tipoViviendaFilter || agentIdFilter || disconnectionReasonFilter || appliedDatabaseFilter;
+    const hasActiveFilters = searchTerm || statusFilter || durationFilter || startDate || endDate || phoneNumberFilter || sortOrderFilter !== 'DESC' || interestFilter || tipoViviendaFilter || agentIdFilter || campaignFilter || disconnectionReasonFilter || appliedDatabaseFilter;
     
     if (!hasActiveFilters || !apiKey || !clientId) return;
     
@@ -2009,6 +2037,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
             if (interestFilter) params.interest = interestFilter;
             if (tipoViviendaFilter) params.tipo_vivienda = tipoViviendaFilter;
             if (agentIdFilter) params.agent_id = agentIdFilter;
+            if (campaignFilter) params.campaign_id = campaignFilter;
             if (disconnectionReasonFilter) params.end_reason = disconnectionReasonFilter;
             if (appliedDatabaseFilter && appliedDatabaseFilter.trim()) {
               params.bdd = appliedDatabaseFilter.trim();
@@ -2048,14 +2077,14 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       
       loadPages();
     }
-  }, [currentPage, itemsPerPage, searchTerm, statusFilter, durationFilter, startDate, endDate, phoneNumberFilter, sortOrderFilter, interestFilter, tipoViviendaFilter, agentIdFilter, disconnectionReasonFilter, appliedDatabaseFilter, apiKey, clientId, filteredCallsData.length]);
+  }, [currentPage, itemsPerPage, searchTerm, statusFilter, durationFilter, startDate, endDate, phoneNumberFilter, sortOrderFilter, interestFilter, tipoViviendaFilter, agentIdFilter, campaignFilter, disconnectionReasonFilter, appliedDatabaseFilter, apiKey, clientId, filteredCallsData.length]);
 
   // Aplicar filtros automáticamente cuando cambien los criterios
   // Nota: Este efecto ahora solo limpia los datos cuando no hay filtros
   // La carga de datos paginados se maneja en el efecto separado que detecta cambios en currentPage
   React.useEffect(() => {
     // Solo aplicar filtros si hay algún filtro activo (ahora incluyendo disconnection_reason)
-    const hasActiveFilters = searchTerm || statusFilter || durationFilter || startDate || endDate || phoneNumberFilter || sortOrderFilter !== 'DESC' || interestFilter || tipoViviendaFilter || agentIdFilter || disconnectionReasonFilter || appliedDatabaseFilter;
+    const hasActiveFilters = searchTerm || statusFilter || durationFilter || startDate || endDate || phoneNumberFilter || sortOrderFilter !== 'DESC' || interestFilter || tipoViviendaFilter || agentIdFilter || campaignFilter || disconnectionReasonFilter || appliedDatabaseFilter;
     
     if (!hasActiveFilters) {
       // Si no hay filtros, limpiar los datos filtrados
@@ -2070,7 +2099,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       setTotalFilteredCalls(0);
       setTotalFilteredPages(0);
     }
-  }, [searchTerm, statusFilter, durationFilter, startDate, endDate, phoneNumberFilter, sortOrderFilter, interestFilter, tipoViviendaFilter, agentIdFilter, disconnectionReasonFilter, appliedDatabaseFilter]);
+  }, [searchTerm, statusFilter, durationFilter, startDate, endDate, phoneNumberFilter, sortOrderFilter, interestFilter, tipoViviendaFilter, agentIdFilter, campaignFilter, disconnectionReasonFilter, appliedDatabaseFilter]);
 
   // Función para abrir el modal de filtros
   const openFiltersModal = () => {
@@ -2544,6 +2573,41 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                       );
                     })()}
 
+                    {/* Campaña */}
+                    {campaigns.length > 0 && (() => {
+                      const key = 'campana';
+                      const open = expandedFilterSections.has(key);
+                      return (
+                        <div>
+                          <button
+                            onClick={() => toggleFilterSection(key)}
+                            className="w-full flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition-colors"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-medium text-slate-700">Campaña</span>
+                              {campaignFilter && <span className="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block" />}
+                            </div>
+                            <span className="text-slate-400 text-base leading-none">{open ? '−' : '+'}</span>
+                          </button>
+                          {open && (
+                            <div className="px-4 pb-3">
+                              <Select
+                                value={campaignFilter || "all"}
+                                onValueChange={(value) => handleCampaignFilter(value === "all" ? null : value)}
+                                className="w-full"
+                              >
+                                <SelectItem value="all">Todas las campañas</SelectItem>
+                                <SelectItem value={NO_CAMPAIGN}>Sin campaña</SelectItem>
+                                {campaigns.map(c => (
+                                  <SelectItem key={c.id} value={c.id}>{campaignLabel(c)}</SelectItem>
+                                ))}
+                              </Select>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+
                     {/* Agente */}
                     {(() => {
                       const key = 'agente';
@@ -2804,7 +2868,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
               <PhoneOff className="mx-auto h-12 w-12 text-slate-400 mb-4" />
               <h3 className="text-xl font-medium text-slate-800 mb-2">No se encontraron grabaciones</h3>
               <p className="text-slate-600 max-w-md mx-auto mb-6">
-                {searchTerm || startDate || endDate || statusFilter || disconnectionReasonFilter || durationFilter || phoneNumberFilter || interestFilter || tipoViviendaFilter || agentIdFilter || appliedDatabaseFilter
+                {searchTerm || startDate || endDate || statusFilter || disconnectionReasonFilter || durationFilter || phoneNumberFilter || interestFilter || tipoViviendaFilter || agentIdFilter || campaignFilter || appliedDatabaseFilter
                   ? "No hay grabaciones que coincidan con tus filtros. Intenta ajustar los criterios de búsqueda."
                   : "Aún no hay grabaciones disponibles en tu cuenta."}
               </p>
@@ -2904,7 +2968,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                         Mostrando {(currentPage - 1) * itemsPerPage + 1}-
                         {Math.min(currentPage * itemsPerPage, filteredCalls.length)} de {formatFilteredTotal(totalFilteredCalls)} grabaciones filtradas
                       </>
-                    ) : searchTerm || statusFilter || durationFilter || startDate || endDate || phoneNumberFilter || sortOrderFilter !== 'DESC' || agentIdFilter || appliedDatabaseFilter ? (
+                    ) : searchTerm || statusFilter || durationFilter || startDate || endDate || phoneNumberFilter || sortOrderFilter !== 'DESC' || agentIdFilter || campaignFilter || appliedDatabaseFilter ? (
                       <>
                         Mostrando {(currentPage - 1) * itemsPerPage + 1}-
                         {Math.min(currentPage * itemsPerPage, filteredCalls.length)} de {filteredCalls.length} grabaciones filtradas

@@ -135,6 +135,7 @@ export async function listCalls(
     tipo_vivienda?: string;
     to_number_norm?: string;
     bdd?: string;
+    campaign_id?: string;
   }
 ): Promise<{
   calls: RetellCall[];
@@ -346,6 +347,25 @@ export async function getCallAgents(clientId: string): Promise<CallAgent[]> {
   if (!response.ok) throw new Error(`Error al obtener los agentes: ${response.status}`);
   const data = await response.json();
   return Array.isArray(data.agents) ? data.agents : [];
+}
+
+export interface CallCampaign {
+  id: string;
+  name: string | null;
+  launched_at: string | null;
+  last_call_at: string | null;
+}
+
+// Campañas del cliente que tienen llamadas, para el filtro "Campaña".
+export async function getCallCampaigns(clientId: string): Promise<CallCampaign[]> {
+  const response = await fetch(`${BASE_URL}/api/calls/get-campaigns`, {
+    method: 'POST',
+    headers: await authHeaders(),
+    body: JSON.stringify({ client_id: clientId }),
+  });
+  if (!response.ok) throw new Error(`Error al obtener las campañas: ${response.status}`);
+  const data = await response.json();
+  return Array.isArray(data.campaigns) ? data.campaigns : [];
 }
 
 export async function getDisconnectionReasons(
@@ -569,6 +589,7 @@ export async function exportCallsWithColumns(
     bdd?: string;
     agent_id?: string;
     call_id?: string;
+    campaign_id?: string;
     min_duration_ms?: number;
     max_duration_ms?: number;
     sort_order?: 'ASC' | 'DESC';

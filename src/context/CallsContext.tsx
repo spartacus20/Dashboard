@@ -35,7 +35,7 @@ interface CallsContextType {
   filterCriteria: FilterCriteria;
   dashboardData: any;
   loadingDashboardData: boolean;
-  loadDashboardData: (fechaInicio?: string, fechaFin?: string, timePeriod?: string, bdd?: string, cliente?: string) => Promise<void>;
+  loadDashboardData: (fechaInicio?: string, fechaFin?: string, timePeriod?: string, bdd?: string, cliente?: string, campaignId?: string) => Promise<void>;
   totalCallsFiltered: number | null;
   agendaEnabled: boolean;
   callsEnabled: boolean;
@@ -651,7 +651,7 @@ export function CallsProvider({ children }: CallsProviderProps) {
   }, [apiKey, apiKeyTest, phoneNumbersLoaded, phoneNumbersUpdated, loadingPhoneNumbers, noPhoneNumbersAvailable]);
 
   // Función para cargar los datos del dashboard
-  const loadDashboardData = useCallback(async (fechaInicio?: string, fechaFin?: string, timePeriod?: string, bdd?: string, cliente?: string) => {
+  const loadDashboardData = useCallback(async (fechaInicio?: string, fechaFin?: string, timePeriod?: string, bdd?: string, cliente?: string, campaignId?: string) => {
     // No intentar cargar si no tenemos clientId o alguna API key (individual o array)
     const hasApiKey = apiKey || (apiKeyTest && apiKeyTest.length > 0);
     if (!clientId || !hasApiKey) {
@@ -679,21 +679,24 @@ export function CallsProvider({ children }: CallsProviderProps) {
       // Determinar qué endpoint usar según el período
       // Pasar clientId explícitamente para evitar depender del localStorage
       if (timePeriod === 'today') {
-        data = await getDashboardToday(clientId, bdd, cliente);
+        data = await getDashboardToday(clientId, bdd, cliente, campaignId);
       } else if (timePeriod === 'week') {
-        data = await getDashboardWeek(clientId, bdd, cliente);
+        data = await getDashboardWeek(clientId, bdd, cliente, campaignId);
       } else if (timePeriod === 'month') {
-        data = await getDashboardMonth(clientId, bdd, cliente);
+        data = await getDashboardMonth(clientId, bdd, cliente, campaignId);
       } else {
         // Usar el endpoint genérico con fechas
-        data = await getDashboardData(clientId, fechaInicio, fechaFin, bdd, cliente);
+        data = await getDashboardData(clientId, fechaInicio, fechaFin, bdd, cliente, campaignId);
       }
       
       setDashboardData(data);
-      // Guardar en localStorage para stale-while-revalidate (próxima carga será instantánea)
-      try {
-        localStorage.setItem(`dash_stale_${clientId}`, JSON.stringify(data));
-      } catch {}
+      // Guardar en localStorage para stale-while-revalidate (próxima carga será instantánea).
+      // Con una campaña elegida no: la próxima vez se verían sus números como si fueran el total.
+      if (!campaignId) {
+        try {
+          localStorage.setItem(`dash_stale_${clientId}`, JSON.stringify(data));
+        } catch {}
+      }
       // Limpiar error si la carga fue exitosa
       setError(null);
     } catch (err) {
