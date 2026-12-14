@@ -816,7 +816,7 @@ export function Sidebar({
                 <button
                   type="button"
                   onClick={() => {
-                    navigateWithParams("configuracion");
+                    navigateWithParams("creditos");
                     setIsAccountMenuOpen(false);
                   }}
                   className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-gray-200 hover:bg-[#0a2a5a] transition-colors"
