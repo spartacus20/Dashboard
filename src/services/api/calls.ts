@@ -572,6 +572,40 @@ export async function getCallCountForNumber(
   return response.json();
 }
 
+/**
+ * Reporte por llamada en Excel (una hoja por campaña). Lo arma el backend con los mismos
+ * filtros que el CSV; bot, vertical y código de mensaje los escribe quien exporta.
+ */
+export async function exportCallReport(params: {
+  client_id: string;
+  report: { bot?: string; vertical?: string; message?: string };
+  [filter: string]: unknown;
+}): Promise<{ blob: Blob; filename: string; total: number | null; partial: boolean }> {
+  const response = await fetch(`${BASE_URL}/api/calls/export-calls-with-columns`, {
+    method: 'POST',
+    headers: await authHeaders(),
+    body: JSON.stringify({ ...params, format: 'reporte_llamadas' }),
+  });
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`No se pudo generar el reporte (${response.status}) ${errorText}`);
+  }
+  // Un backend sin el reporte responde el JSON del CSV: mejor decirlo que bajar un archivo roto.
+  if (!/spreadsheetml/.test(response.headers.get('Content-Type') || '')) {
+    throw new Error('El servidor todavía no tiene el reporte por llamada. Falta desplegar el backend.');
+  }
+  const disposition = response.headers.get('Content-Disposition') || '';
+  // null si el navegador no deja leer el total (CORS): en ese caso no se puede decir que esté vacío.
+  const totalHeader = response.headers.get('X-Total-Count');
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] || `reporte_llamadas_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  return {
+    blob: await response.blob(),
+    filename,
+    total: totalHeader === null ? null : Number(totalHeader),
+    partial: response.headers.get('X-Export-Partial') === '1',
+  };
+}
+
 export async function exportCallsWithColumns(
   apiKey: string,
   params: {
