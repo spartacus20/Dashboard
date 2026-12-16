@@ -250,7 +250,24 @@ export function CallshiftNewCampaignModal({
                   <strong>{contactCount}</strong> contactos listos para llamar
                   {converted.firstNameColumn && <> · nombre: <code>{converted.firstNameColumn}</code></>}
                   {converted.lastNameColumn && <> · apellido: <code>{converted.lastNameColumn}</code></>}
+                  {converted.customerIdColumn && <> · id de cliente: <code>{converted.customerIdColumn}</code></>}
                 </p>
+                {converted.openedColumns.length > 0 && (
+                  <p className="text-slate-600">
+                    La columna <code>metadata</code> traía varios datos juntos y se separó en:{' '}
+                    {converted.openedColumns.join(', ')}.
+                  </p>
+                )}
+                {contactCount > 0 && converted.missingCustomerId > 0 && (
+                  <p className="flex items-start gap-2 text-amber-700">
+                    <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span>
+                      {converted.customerIdColumn
+                        ? `${converted.missingCustomerId} ${converted.missingCustomerId === 1 ? 'contacto no tiene' : 'contactos no tienen'} id de cliente: el código queda vacío en el reporte por llamada.`
+                        : 'La base no trae id de cliente (columna idcliente): en el reporte por llamada va a salir sin código. Si no lo usás, podés lanzar igual.'}
+                    </span>
+                  </p>
+                )}
                 {withoutPrefix > 0 && (
                   <div className="flex flex-wrap items-center gap-2 text-amber-700">
                     <AlertTriangle className="w-4 h-4" />
