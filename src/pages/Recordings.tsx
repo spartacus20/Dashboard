@@ -1,15 +1,19 @@
 import React from 'react';
 import { toast } from 'sonner';
-import { Play, Pause, Download, Clock, ChevronDown, ChevronUp, Search, X, Phone, ChevronLeft, ChevronRight, ListFilter, PhoneOff, RefreshCw, PhoneCall, Plus, User, Send, CalendarDays } from 'lucide-react';
+import { Play, Pause, Download, Clock, ChevronDown, ChevronUp, Search, X, Phone, ChevronLeft, ChevronRight, ListFilter, PhoneOff, RefreshCw, PhoneCall, Plus, User, Send, CalendarDays, Megaphone } from 'lucide-react';
 import type { DetailedRetellCall, FilterCriteria, RetellAgent, RetellPhoneNumber } from '../types';
 import { useCallsContext } from '../context/CallsContext';
 import { useDashboardRoute, navigateDashboard } from '../lib/dashboardRoute';
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
-import { listCalls, exportCallsWithColumns, exportCallReport, fetchAgents, createPhoneCall, getCallTranscript, getAudioUrl, getCallAgents } from '../api';
-import type { CallAgent } from '../api';
-import { NO_CAMPAIGN, campaignLabel, useCallCampaigns } from '../hooks/useCallCampaigns';
-import { CampaignFilter, CampaignList } from '../components/CampaignFilter';
+import { listCalls, exportCallsWithColumns, exportCallReport, fetchAgents, createPhoneCall, getCallTranscript, getAudioUrl, getCallAgents, getReportProducts, saveReportProducts } from '../api';
+import type { CallAgent, ReportProductFields as ReportProductFieldValues, ReportProductsResponse } from '../api';
+import { NO_CAMPAIGN, campaignDate, campaignLabel, campaignName as nameOfCampaign, useCallCampaigns } from '../hooks/useCallCampaigns';
+import { MultiSelectFilter } from '../components/recordings/MultiSelectFilter';
+import { ReportProductFields, type ReportProductRow } from '../components/recordings/ReportProductFields';
+import { EXPORT_ZONE_OPTIONS, LOCAL_ZONE, dayRangeIn, zoneLabel } from '../lib/exportZones';
+import { getUserTimezone } from '../lib/supabase';
+import { CampaignList } from '../components/CampaignFilter';
 import { RECORDINGS_PAGE_SIZE, RECORDINGS_PAGE_SIZE_OPTIONS } from '../lib/constants';
 
 // Formatea el motivo de fin/desconexión crudo (ej. "agent_hangup") a texto
@@ -783,16 +787,25 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   const [exportStartTime, setExportStartTime] = React.useState('');
   const [exportEndTime, setExportEndTime] = React.useState('');
   // Agente y estado del export: arrancan con los de la tabla y se pueden cambiar en el modal
-  const [exportAgentId, setExportAgentId] = React.useState<string | null>(null);
+  // Varios a la vez: [] = todos.
+  const [exportAgentIds, setExportAgentIds] = React.useState<string[]>([]);
   // Campaña del export: arranca con la de la tabla y se puede cambiar en el modal
-  const [exportCampaignId, setExportCampaignId] = React.useState<string | null>(null);
+  const [exportCampaignIds, setExportCampaignIds] = React.useState<string[]>([]);
   const [exportStatus, setExportStatus] = React.useState<string | null>(null);
+  // Horario del export: en qué hora están el rango de fechas y la columna "Fecha y Hora".
+  const [exportTimezone, setExportTimezone] = React.useState(LOCAL_ZONE);
   const [exportLoading, setExportLoading] = React.useState(false);
   const [exportError, setExportError] = React.useState<string | null>(null);
   // Formato: CSV con columnas a elegir, o el reporte por llamada en Excel (una hoja por campaña)
   const [exportFormat, setExportFormat] = React.useState<'csv' | 'reporte'>('csv');
   // Columnas fijas del reporte: no salen de los datos, se recuerdan por cliente en este navegador
   const [reportFields, setReportFields] = React.useState<ReportFields>(defaultReportFields);
+  // Datos fijos del reporte por producto: lo guardado viene del backend; lo escrito en el modal,
+  // por producto (clave en minúsculas), pisa lo guardado hasta exportar.
+  const [reportProducts, setReportProducts] = React.useState<ReportProductsResponse | null>(null);
+  const [reportProductsLoading, setReportProductsLoading] = React.useState(false);
+  const [reportProductsError, setReportProductsError] = React.useState<string | null>(null);
+  const [reportEdits, setReportEdits] = React.useState<Record<string, Partial<ReportProductFieldValues>>>({});
   // Texto que se está escribiendo para agregar una columna extra (variable del agente o dato del análisis)
   const [extraColumnDraft, setExtraColumnDraft] = React.useState('');
   
@@ -1409,6 +1422,11 @@ export function Recordings({ onNavigate }: RecordingsProps) {
 
     // Crear encabezados basados en las columnas seleccionadas y campos de metadata
     const allColumns = [...selectedColumns];
+    // Al lado de la fecha, en qué hora está (con "hora de cada país" cambia de fila a fila).
+    if (selectedColumns.includes('created_at')) {
+      allColumns.splice(allColumns.indexOf('created_at') + 1, 0, 'zona_horaria');
+      columnLabels.zona_horaria = 'Zona horaria';
+    }
     selectedMetadataFields.forEach(field => {
       allColumns.push(`metadata_${field}`);
     });
@@ -1417,17 +1435,13 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     });
     const headers = allColumns.map(col => columnLabels[col] || col);
     
-    // Helper para formatear timestamp
-    const formatTimestampUTC = (ts: number | string | undefined): string => {
+    // Fecha y hora en la zona que mandó el backend para esa llamada. Sin zona (backend
+    // anterior), en UTC, que es como filtraba.
+    const formatTimestamp = (ts: number | string | undefined, timeZone: string): string => {
       if (!ts) return '';
-      if (typeof ts === 'string') {
-        const d = new Date(ts);
-        if (isNaN(d.getTime())) return ts;
-        return d.toLocaleString('es-ES', { timeZone: 'UTC' });
-      }
       const d = new Date(ts);
-      if (isNaN(d.getTime())) return '';
-      return d.toLocaleString('es-ES', { timeZone: 'UTC' });
+      if (isNaN(d.getTime())) return typeof ts === 'string' ? ts : '';
+      return d.toLocaleString('es-ES', { timeZone });
     };
 
     // Crear las filas de datos
@@ -1437,7 +1451,9 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       // Procesar columnas normales
       selectedColumns.forEach(column => {
         if (column === 'created_at') {
-          row[column] = formatTimestampUTC(call[column]);
+          const zone = call.zona_horaria || 'UTC';
+          row[column] = formatTimestamp(call[column], zone);
+          row.zona_horaria = zoneLabel(zone);
         } else if (column === 'duration') {
           // Formatear duración en MM:SS (call_logs.duration viene en milisegundos, como en la tabla)
           const duration = Math.floor((parseInt(call[column]) || 0) / 1000);
@@ -1564,8 +1580,8 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     }
     setExportError(null);
     
-    setExportAgentId(agentIdFilter);
-    setExportCampaignId(campaignFilter);
+    setExportAgentIds(agentIdFilter ? [agentIdFilter] : []);
+    setExportCampaignIds(campaignFilter ? [campaignFilter] : []);
     setExportStatus(statusFilter);
 
     // Validar y cargar metadata del session storage al abrir el modal
@@ -1632,6 +1648,77 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     }
   }, [clientId]);
 
+  // Filtros del export, sin columnas: los usan el CSV, el reporte y la lista de productos del reporte.
+  const exportFilterParams = (): Record<string, unknown> => {
+    const params: Record<string, unknown> = { client_id: clientId, timezone: exportTimezone };
+    if (exportStatus) params.status = exportStatus;
+    if (phoneNumberFilter) params.to_number_norm = normalizePhoneNumber(phoneNumberFilter);
+    if (interestFilter) params.interest = interestFilter;
+    if (tipoViviendaFilter) params.tipo_vivienda = tipoViviendaFilter;
+    // Motivo de desconexión (end_reason en la base de datos)
+    if (disconnectionReasonFilter) params.end_reason = disconnectionReasonFilter;
+    if (appliedDatabaseFilter && appliedDatabaseFilter.trim()) params.bdd = appliedDatabaseFilter.trim();
+    // Uno solo viaja como texto, igual que antes: así funciona aunque el backend no esté actualizado.
+    if (exportAgentIds.length) params.agent_id = exportAgentIds.length === 1 ? exportAgentIds[0] : exportAgentIds;
+    if (exportCampaignIds.length) params.campaign_id = exportCampaignIds.length === 1 ? exportCampaignIds[0] : exportCampaignIds;
+    if (searchTerm && searchTerm.trim()) params.call_id = searchTerm.trim();
+    Object.assign(params, durationParams());
+    // Fechas sin zona: el backend las toma en el horario elegido (params.timezone).
+    if (exportStartDate) params.fecha_inicio = `${exportStartDate}T${exportStartTime || '00:00'}:00`;
+    if (exportEndDate) params.fecha_fin = `${exportEndDate}T${exportEndTime || '23:59'}:59`;
+    return params;
+  };
+
+  // Sin fechas ni campañas no se exporta. "Sin campaña" no cuenta: sería todo el historial.
+  const exportNeedsRange = !exportStartDate && !exportEndDate && (!exportCampaignIds.length || exportCampaignIds.includes(NO_CAMPAIGN));
+
+  // Productos del reporte: se buscan con los mismos filtros cada vez que cambian (con una pausa).
+  const reportFiltersKey = showExportModal && exportFormat === 'reporte' && clientId && !exportNeedsRange
+    ? JSON.stringify(exportFilterParams())
+    : '';
+  React.useEffect(() => {
+    if (!reportFiltersKey) {
+      setReportProductsLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setReportProductsLoading(true);
+    setReportProductsError(null);
+    const timer = setTimeout(() => {
+      getReportProducts(JSON.parse(reportFiltersKey))
+        .then((r) => { if (!cancelled) setReportProducts(r); })
+        .catch((e: Error) => { if (!cancelled) { setReportProducts(null); setReportProductsError(e.message); } })
+        .finally(() => { if (!cancelled) setReportProductsLoading(false); });
+    }, 400);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [reportFiltersKey]);
+
+  // Lo escrito es de un cliente: al cambiar de cliente se descarta.
+  React.useEffect(() => {
+    setReportEdits({});
+    setReportProducts(null);
+  }, [clientId]);
+
+  const reportRows: ReportProductRow[] = (reportProducts?.products ?? []).map((p) => {
+    const key = p.label.toLowerCase();
+    const edit = reportEdits[key] ?? {};
+    return {
+      ...p,
+      key,
+      bot: edit.bot ?? p.bot,
+      vertical: edit.vertical ?? p.vertical,
+      // Producto nuevo: código 1, el que venía por defecto.
+      message: edit.message ?? (p.saved ? p.message : p.message || '1'),
+    };
+  });
+  // Sugerencias: lo ya usado en el cliente, más lo que quedó en este navegador de antes (un valor para todo).
+  const reportSuggestions = (['bot', 'vertical', 'message'] as const).reduce((acc, field) => {
+    const values = new Set(reportProducts?.suggestions?.[field] ?? []);
+    if (reportFields[field]?.trim()) values.add(reportFields[field].trim());
+    acc[field] = [...values].sort((a, b) => a.localeCompare(b, 'es'));
+    return acc;
+  }, {} as Record<'bot' | 'vertical' | 'message', string[]>);
+
   // Confirmar exportación: traer todas las llamadas sin paginación y exportar CSV (o el reporte en Excel)
   const confirmExport = async () => {
     const isReport = exportFormat === 'reporte';
@@ -1640,9 +1727,11 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       return;
     }
     // Validación de fechas
-    // Con una campaña elegida alcanza: se exporta entera. "Sin campaña" no cuenta: sería todo el historial.
-    if (!exportStartDate && !exportEndDate && (!exportCampaignId || exportCampaignId === NO_CAMPAIGN)) {
-      setExportError('Elegí una campaña o al menos una fecha (inicio o fin).');
+    // Con campañas elegidas alcanza: se exportan enteras. "Sin campaña" no cuenta: sería todo el historial.
+    if (exportNeedsRange) {
+      setExportError(exportCampaignIds.includes(NO_CAMPAIGN)
+        ? 'Con "Sin campaña" elegida, poné al menos una fecha (inicio o fin).'
+        : 'Elegí una campaña o al menos una fecha (inicio o fin).');
       return;
     }
     
@@ -1663,18 +1752,6 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     setExportLoading(true);
     setExportError(null);
     try {
-      // Construir fechas UTC sin convertir husos: agregar 'Z' explícito
-      let startISO: string | undefined;
-      let endISO: string | undefined;
-      if (exportStartDate) {
-        const hhmm = exportStartTime ? exportStartTime : '00:00';
-        startISO = `${exportStartDate}T${hhmm}:00Z`;
-      }
-      if (exportEndDate) {
-        const hhmm = exportEndTime ? exportEndTime : '23:59';
-        endISO = `${exportEndDate}T${hhmm}:59Z`;
-      }
-
       // Obtener campos de metadata seleccionados
       const selectedMetadataFields = Object.entries(metadataFields)
         .filter(([_, selected]) => selected)
@@ -1684,56 +1761,16 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       const finalSelectedColumns = [...selectedColumns];
       if (selectedMetadataFields.length > 0 && !finalSelectedColumns.includes('metadata')) {
         finalSelectedColumns.push('metadata');
-        // console.log('🔍 Agregando metadata a las columnas solicitadas:', finalSelectedColumns);
-        // console.log('🔍 Campos de metadata seleccionados:', selectedMetadataFields);
       }
 
       // Construir filtros para exportación con columnas seleccionadas
       const params: any = {
-        client_id: clientId,
+        ...exportFilterParams(),
         columns: finalSelectedColumns,
-        sort_order: sortOrderFilter
+        sort_order: sortOrderFilter,
       };
       if (includeDynamicVariables) params.include_dynamic_variables = true;
       if (includePostCallAnalysis) params.include_post_call_analysis = true;
-      if (exportStatus) params.status = exportStatus;
-      
-      // Agregar filtro de número de teléfono (normalizar el número)
-      if (phoneNumberFilter) {
-        const normalizedPhone = normalizePhoneNumber(phoneNumberFilter);
-        // console.log('Exportación - Número original:', phoneNumberFilter);
-        // console.log('Exportación - Número normalizado:', normalizedPhone);
-        params.to_number_norm = normalizedPhone;
-      }
-      
-      // Agregar filtro de interés
-      if (interestFilter) {
-        params.interest = interestFilter;
-      }
-      
-      // Agregar filtro de tipo de vivienda
-      if (tipoViviendaFilter) {
-        params.tipo_vivienda = tipoViviendaFilter;
-      }
-      
-      // Agregar filtro de motivo de desconexión (end_reason en la base de datos)
-      if (disconnectionReasonFilter) {
-        params.end_reason = disconnectionReasonFilter;
-      }
-      
-      // Agregar filtro de base de datos (bdd)
-      if (appliedDatabaseFilter && appliedDatabaseFilter.trim()) {
-        params.bdd = appliedDatabaseFilter.trim();
-      }
-
-      // El resto de los filtros de la tabla: sin esto el export traía todo el rango
-      if (exportAgentId) params.agent_id = exportAgentId;
-      if (exportCampaignId) params.campaign_id = exportCampaignId;
-      if (searchTerm && searchTerm.trim()) params.call_id = searchTerm.trim();
-      Object.assign(params, durationParams());
-      
-      if (startISO) params.fecha_inicio = startISO;
-      if (endISO) params.fecha_fin = endISO;
 
       if (isReport) {
         // Mismos filtros; las columnas y los datos del proveedor los decide el backend.
@@ -1741,7 +1778,24 @@ export function Recordings({ onNavigate }: RecordingsProps) {
         try { localStorage.setItem(reportFieldsKey, JSON.stringify(reportFields)); } catch { /* sin almacenamiento */ }
         // Las columnas van en el orden del reporte, no en el que se fueron marcando.
         const columns = REPORT_COLUMNS.map((c) => c.key).filter((k) => reportFields.columns.includes(k));
-        const report = await exportCallReport({ ...filters, client_id: clientId, report: { ...reportFields, columns } });
+        // Datos fijos por producto: se guardan para la próxima (para todos los del cliente) y van
+        // en el pedido, así el reporte sale con lo escrito aunque no se hayan podido guardar.
+        const products = reportRows.map(({ label, bot, vertical, message }) => ({ label, bot, vertical, message }));
+        if (products.length) {
+          try {
+            const saved = await saveReportProducts(clientId, products);
+            if (saved.storage) setReportEdits({});
+            else toast.warning('El reporte sale con lo escrito, pero no quedó guardado: falta crear la tabla en la base.');
+          } catch {
+            toast.warning('El reporte sale con lo escrito, pero no se pudo guardar para la próxima vez.');
+          }
+        }
+        const report = await exportCallReport({
+          ...filters,
+          client_id: clientId,
+          // bot/vertical/message sueltos ya no se usan: van por producto.
+          report: { ...reportFields, bot: '', vertical: '', message: '', columns, ...(products.length ? { products } : {}) },
+        });
         if (report.total === 0) {
           setExportError('No hay llamadas en el rango seleccionado.');
           return;
@@ -1895,15 +1949,20 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     }
   };
 
-  // Elegir una campaña en el modal de exportar: igual que en la tabla, el rango pasa a ser
-  // desde que se lanzó hasta hoy (con el rango de la tabla podría quedar afuera).
-  const handleExportCampaign = (value: string | null) => {
-    setExportCampaignId(value);
-    const launchedAt = campaigns.find(c => c.id === value)?.launched_at;
-    if (launchedAt) {
-      setExportStartDate(new Date(launchedAt).toISOString().slice(0, 10));
+  // Elegir campañas en el modal de exportar: igual que en la tabla, el rango pasa a ser desde
+  // que se lanzó la más vieja hasta hoy (con el rango de la tabla podrían quedar afuera).
+  // Las fechas van en el horario elegido (con "hora de cada país", las que cubren a todos).
+  const handleExportCampaigns = (values: string[]) => {
+    setExportCampaignIds(values);
+    const launched = campaigns
+      .filter(c => values.includes(c.id) && c.launched_at)
+      .map(c => new Date(c.launched_at as string).getTime())
+      .filter(t => !Number.isNaN(t));
+    if (launched.length) {
+      const userZone = getUserTimezone();
+      setExportStartDate(dayRangeIn(Math.min(...launched), exportTimezone, userZone).first);
       setExportStartTime('');
-      setExportEndDate(new Date().toISOString().slice(0, 10));
+      setExportEndDate(dayRangeIn(Date.now(), exportTimezone, userZone).last);
       setExportEndTime('');
     }
   };
@@ -3605,6 +3664,23 @@ export function Recordings({ onNavigate }: RecordingsProps) {
               {/* Selección de fechas */}
               <div>
                 <h4 className="text-md font-medium text-gray-800 mb-3">Rango de fechas</h4>
+                <div className="mb-3">
+                  <label htmlFor="export-timezone" className="block text-sm font-medium text-gray-700 mb-2">Horario</label>
+                  <select
+                    id="export-timezone"
+                    value={exportTimezone}
+                    onChange={(e) => setExportTimezone(e.target.value)}
+                    className="w-full h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700"
+                    disabled={exportLoading}
+                  >
+                    {EXPORT_ZONE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {exportTimezone === LOCAL_ZONE
+                      ? 'Cada llamada en la hora de su país: el 16/12 de Brasil y el 16/12 de México, aunque vayan en el mismo archivo. Las fechas de abajo y la columna "Fecha y Hora" usan esa hora.'
+                      : `Las fechas de abajo y la columna "Fecha y Hora" están en hora de ${EXPORT_ZONE_OPTIONS.find(o => o.value === exportTimezone)?.label ?? exportTimezone}.`}
+                  </p>
+                </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Fecha inicial</label>
@@ -3657,33 +3733,40 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {campaigns.length > 0 && (
                     <div className="sm:col-span-2">
-                      <span className="block text-sm font-medium text-gray-700 mb-2">Campaña</span>
-                      <CampaignFilter
-                        campaigns={campaigns}
-                        value={exportCampaignId ?? ''}
-                        onChange={(value) => handleExportCampaign(value || null)}
+                      <span className="block text-sm font-medium text-gray-700 mb-2">Campañas</span>
+                      <MultiSelectFilter
+                        options={[
+                          { value: NO_CAMPAIGN, label: 'Sin campaña', pinned: true },
+                          ...campaigns.map(c => ({ value: c.id, label: nameOfCampaign(c), hint: campaignDate(c) })),
+                        ]}
+                        value={exportCampaignIds}
+                        onChange={handleExportCampaigns}
+                        allLabel="Todas las campañas"
+                        noun={['campaña', 'campañas']}
+                        icon={<Megaphone className="h-4 w-4" />}
+                        searchPlaceholder="Buscar por nombre o fecha"
+                        disabled={exportLoading}
                       />
                       <p className="mt-1 text-xs text-slate-500">
-                        {exportCampaignId
-                          ? 'Solo las llamadas de esta campaña. Al elegirla, el rango va desde que se lanzó hasta hoy.'
-                          : 'Todas las campañas. Elegí una para exportar solo sus llamadas.'}
+                        {exportCampaignIds.length
+                          ? `Solo las llamadas de ${exportCampaignIds.length === 1 ? 'esta campaña' : 'estas campañas'}. Al elegir, el rango va desde que se lanzó la más vieja hasta hoy.`
+                          : 'Todas las campañas. Elegí una o varias para exportar solo sus llamadas.'}
                       </p>
                     </div>
                   )}
                   <div>
-                    <label htmlFor="export-agent" className="block text-sm font-medium text-gray-700 mb-2">Agente</label>
-                    <select
-                      id="export-agent"
-                      value={exportAgentId ?? ''}
-                      onChange={(e) => setExportAgentId(e.target.value || null)}
-                      className="w-full h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700"
+                    <span className="block text-sm font-medium text-gray-700 mb-2">Agentes</span>
+                    <MultiSelectFilter
+                      options={agentOptions.map(agent => ({ value: agent.id, label: agent.name }))}
+                      value={exportAgentIds}
+                      onChange={setExportAgentIds}
+                      allLabel="Todos los agentes"
+                      noun={['agente', 'agentes']}
+                      icon={<User className="h-4 w-4" />}
+                      searchPlaceholder="Buscar agente"
+                      loading={callAgentsLoading}
                       disabled={exportLoading}
-                    >
-                      <option value="">{callAgentsLoading ? 'Cargando agentes…' : 'Todos los agentes'}</option>
-                      {agentOptions.map(agent => (
-                        <option key={agent.id} value={agent.id}>{agent.name}</option>
-                      ))}
-                    </select>
+                    />
                   </div>
                   <div>
                     <label htmlFor="export-status" className="block text-sm font-medium text-gray-700 mb-2">Estado de la llamada</label>
@@ -3710,25 +3793,18 @@ export function Recordings({ onNavigate }: RecordingsProps) {
               {exportFormat === 'reporte' && (
                 <div>
                   <h4 className="text-md font-medium text-gray-800 mb-1">Datos fijos del reporte</h4>
-                  <p className="text-xs text-gray-500 mb-3">Se repiten en todas las filas. Quedan guardados para la próxima vez.</p>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {([
-                      ['bot', 'Nombre del bot', 'Ej. GEDC_MELI_BR_VOZ_Sellers_OUT'],
-                      ['vertical', 'Vertical', 'Ej. Sellers'],
-                      ['message', 'Código de mensaje', 'Ej. 1'],
-                    ] as const).map(([key, title, placeholder]) => (
-                      <div key={key}>
-                        <label htmlFor={`report-${key}`} className="block text-sm font-medium text-gray-700 mb-2">{title}</label>
-                        <Input
-                          id={`report-${key}`}
-                          value={reportFields[key]}
-                          placeholder={placeholder}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setReportFields({ ...reportFields, [key]: e.target.value })}
-                          disabled={exportLoading}
-                        />
-                      </div>
-                    ))}
-                  </div>
+                  <p className="text-xs text-gray-500 mb-3">
+                    Uno por producto (el agente sin la versión): cada llamada lleva los de su producto. Quedan guardados para todos los que exportan de este cliente.
+                  </p>
+                  <ReportProductFields
+                    rows={reportRows}
+                    suggestions={reportSuggestions}
+                    loading={reportProductsLoading}
+                    error={reportProductsError}
+                    needsRange={exportNeedsRange}
+                    disabled={exportLoading}
+                    onChange={(key, field, value) => setReportEdits((prev) => ({ ...prev, [key]: { ...prev[key], [field]: value } }))}
+                  />
                   <p className="text-xs text-gray-500 mt-3">
                     Con miles de llamadas puede tardar hasta un minuto y medio: el análisis de cada llamada se consulta al proveedor al exportar.
                   </p>
@@ -3952,9 +4028,10 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                   setExportEndDate('');
                   setExportStartTime('');
                   setExportEndTime('');
-                  setExportAgentId(null);
-                  setExportCampaignId(null);
+                  setExportAgentIds([]);
+                  setExportCampaignIds([]);
                   setExportStatus(null);
+                  setExportTimezone(LOCAL_ZONE);
                   setExportError(null);
                   setIncludeDynamicVariables(true);
                   setIncludePostCallAnalysis(true);
