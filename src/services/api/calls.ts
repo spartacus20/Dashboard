@@ -572,13 +572,51 @@ export async function getCallCountForNumber(
   return response.json();
 }
 
+/** Datos fijos del reporte de un producto (el agente sin el cliente ni la versión). */
+export interface ReportProductFields { label: string; bot: string; vertical: string; message: string }
+export interface ReportProduct extends ReportProductFields {
+  calls: number;
+  agents: string[];
+  saved: boolean;
+}
+export interface ReportProductsResponse {
+  products: ReportProduct[];
+  suggestions: { bot: string[]; vertical: string[]; message: string[] };
+  /** false: falta la tabla en la base; se usa lo escrito pero no queda guardado. */
+  storage: boolean;
+}
+
+/** Productos que entran en el reporte con estos filtros (los mismos del export) y sus datos guardados. */
+export async function getReportProducts(params: { client_id: string; [filter: string]: unknown }): Promise<ReportProductsResponse> {
+  const response = await fetch(`${BASE_URL}/api/calls/report-products`, {
+    method: 'POST',
+    headers: await authHeaders(),
+    body: JSON.stringify(params),
+  });
+  if (response.status === 404) throw new Error('El servidor todavía no tiene los datos por producto. Falta desplegar el backend.');
+  if (!response.ok) throw new Error(`No se pudieron cargar los productos (${response.status})`);
+  return response.json();
+}
+
+/** Guarda los datos fijos de los productos, para todos los que exportan de este cliente. */
+export async function saveReportProducts(clientId: string, products: ReportProductFields[]): Promise<{ saved: number; storage: boolean }> {
+  const response = await fetch(`${BASE_URL}/api/calls/report-products/save`, {
+    method: 'POST',
+    headers: await authHeaders(),
+    body: JSON.stringify({ client_id: clientId, products }),
+  });
+  if (!response.ok) throw new Error(`No se pudieron guardar los datos del reporte (${response.status})`);
+  return response.json();
+}
+
 /**
  * Reporte por llamada en Excel (una hoja por campaña). Lo arma el backend con los mismos
- * filtros que el CSV; bot, vertical y código de mensaje los escribe quien exporta.
+ * filtros que el CSV. Nombre del bot, vertical y código de mensaje van por producto
+ * (report.products); bot/vertical/message sueltos quedan para los productos que no traigan.
  */
 export async function exportCallReport(params: {
   client_id: string;
-  report: { bot?: string; vertical?: string; message?: string };
+  report: { bot?: string; vertical?: string; message?: string; products?: ReportProductFields[] };
   [filter: string]: unknown;
 }): Promise<{ blob: Blob; filename: string; total: number | null; partial: boolean }> {
   const response = await fetch(`${BASE_URL}/api/calls/export-calls-with-columns`, {

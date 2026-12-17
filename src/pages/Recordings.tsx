@@ -6,10 +6,11 @@ import { useCallsContext } from '../context/CallsContext';
 import { useDashboardRoute, navigateDashboard } from '../lib/dashboardRoute';
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
-import { listCalls, exportCallsWithColumns, exportCallReport, fetchAgents, createPhoneCall, getCallTranscript, getAudioUrl, getCallAgents } from '../api';
-import type { CallAgent } from '../api';
+import { listCalls, exportCallsWithColumns, exportCallReport, fetchAgents, createPhoneCall, getCallTranscript, getAudioUrl, getCallAgents, getReportProducts, saveReportProducts } from '../api';
+import type { CallAgent, ReportProductFields as ReportProductFieldValues, ReportProductsResponse } from '../api';
 import { NO_CAMPAIGN, campaignDate, campaignLabel, campaignName as nameOfCampaign, useCallCampaigns } from '../hooks/useCallCampaigns';
 import { MultiSelectFilter } from '../components/recordings/MultiSelectFilter';
+import { ReportProductFields, type ReportProductRow } from '../components/recordings/ReportProductFields';
 import { EXPORT_ZONE_OPTIONS, LOCAL_ZONE, dayRangeIn, zoneLabel } from '../lib/exportZones';
 import { getUserTimezone } from '../lib/supabase';
 import { CampaignList } from '../components/CampaignFilter';
@@ -799,6 +800,12 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   const [exportFormat, setExportFormat] = React.useState<'csv' | 'reporte'>('csv');
   // Columnas fijas del reporte: no salen de los datos, se recuerdan por cliente en este navegador
   const [reportFields, setReportFields] = React.useState<ReportFields>(defaultReportFields);
+  // Datos fijos del reporte por producto: lo guardado viene del backend; lo escrito en el modal,
+  // por producto (clave en minúsculas), pisa lo guardado hasta exportar.
+  const [reportProducts, setReportProducts] = React.useState<ReportProductsResponse | null>(null);
+  const [reportProductsLoading, setReportProductsLoading] = React.useState(false);
+  const [reportProductsError, setReportProductsError] = React.useState<string | null>(null);
+  const [reportEdits, setReportEdits] = React.useState<Record<string, Partial<ReportProductFieldValues>>>({});
   // Texto que se está escribiendo para agregar una columna extra (variable del agente o dato del análisis)
   const [extraColumnDraft, setExtraColumnDraft] = React.useState('');
   
@@ -1641,6 +1648,77 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     }
   }, [clientId]);
 
+  // Filtros del export, sin columnas: los usan el CSV, el reporte y la lista de productos del reporte.
+  const exportFilterParams = (): Record<string, unknown> => {
+    const params: Record<string, unknown> = { client_id: clientId, timezone: exportTimezone };
+    if (exportStatus) params.status = exportStatus;
+    if (phoneNumberFilter) params.to_number_norm = normalizePhoneNumber(phoneNumberFilter);
+    if (interestFilter) params.interest = interestFilter;
+    if (tipoViviendaFilter) params.tipo_vivienda = tipoViviendaFilter;
+    // Motivo de desconexión (end_reason en la base de datos)
+    if (disconnectionReasonFilter) params.end_reason = disconnectionReasonFilter;
+    if (appliedDatabaseFilter && appliedDatabaseFilter.trim()) params.bdd = appliedDatabaseFilter.trim();
+    // Uno solo viaja como texto, igual que antes: así funciona aunque el backend no esté actualizado.
+    if (exportAgentIds.length) params.agent_id = exportAgentIds.length === 1 ? exportAgentIds[0] : exportAgentIds;
+    if (exportCampaignIds.length) params.campaign_id = exportCampaignIds.length === 1 ? exportCampaignIds[0] : exportCampaignIds;
+    if (searchTerm && searchTerm.trim()) params.call_id = searchTerm.trim();
+    Object.assign(params, durationParams());
+    // Fechas sin zona: el backend las toma en el horario elegido (params.timezone).
+    if (exportStartDate) params.fecha_inicio = `${exportStartDate}T${exportStartTime || '00:00'}:00`;
+    if (exportEndDate) params.fecha_fin = `${exportEndDate}T${exportEndTime || '23:59'}:59`;
+    return params;
+  };
+
+  // Sin fechas ni campañas no se exporta. "Sin campaña" no cuenta: sería todo el historial.
+  const exportNeedsRange = !exportStartDate && !exportEndDate && (!exportCampaignIds.length || exportCampaignIds.includes(NO_CAMPAIGN));
+
+  // Productos del reporte: se buscan con los mismos filtros cada vez que cambian (con una pausa).
+  const reportFiltersKey = showExportModal && exportFormat === 'reporte' && clientId && !exportNeedsRange
+    ? JSON.stringify(exportFilterParams())
+    : '';
+  React.useEffect(() => {
+    if (!reportFiltersKey) {
+      setReportProductsLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setReportProductsLoading(true);
+    setReportProductsError(null);
+    const timer = setTimeout(() => {
+      getReportProducts(JSON.parse(reportFiltersKey))
+        .then((r) => { if (!cancelled) setReportProducts(r); })
+        .catch((e: Error) => { if (!cancelled) { setReportProducts(null); setReportProductsError(e.message); } })
+        .finally(() => { if (!cancelled) setReportProductsLoading(false); });
+    }, 400);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [reportFiltersKey]);
+
+  // Lo escrito es de un cliente: al cambiar de cliente se descarta.
+  React.useEffect(() => {
+    setReportEdits({});
+    setReportProducts(null);
+  }, [clientId]);
+
+  const reportRows: ReportProductRow[] = (reportProducts?.products ?? []).map((p) => {
+    const key = p.label.toLowerCase();
+    const edit = reportEdits[key] ?? {};
+    return {
+      ...p,
+      key,
+      bot: edit.bot ?? p.bot,
+      vertical: edit.vertical ?? p.vertical,
+      // Producto nuevo: código 1, el que venía por defecto.
+      message: edit.message ?? (p.saved ? p.message : p.message || '1'),
+    };
+  });
+  // Sugerencias: lo ya usado en el cliente, más lo que quedó en este navegador de antes (un valor para todo).
+  const reportSuggestions = (['bot', 'vertical', 'message'] as const).reduce((acc, field) => {
+    const values = new Set(reportProducts?.suggestions?.[field] ?? []);
+    if (reportFields[field]?.trim()) values.add(reportFields[field].trim());
+    acc[field] = [...values].sort((a, b) => a.localeCompare(b, 'es'));
+    return acc;
+  }, {} as Record<'bot' | 'vertical' | 'message', string[]>);
+
   // Confirmar exportación: traer todas las llamadas sin paginación y exportar CSV (o el reporte en Excel)
   const confirmExport = async () => {
     const isReport = exportFormat === 'reporte';
@@ -1650,7 +1728,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     }
     // Validación de fechas
     // Con campañas elegidas alcanza: se exportan enteras. "Sin campaña" no cuenta: sería todo el historial.
-    if (!exportStartDate && !exportEndDate && (!exportCampaignIds.length || exportCampaignIds.includes(NO_CAMPAIGN))) {
+    if (exportNeedsRange) {
       setExportError(exportCampaignIds.includes(NO_CAMPAIGN)
         ? 'Con "Sin campaña" elegida, poné al menos una fecha (inicio o fin).'
         : 'Elegí una campaña o al menos una fecha (inicio o fin).');
@@ -1674,18 +1752,6 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     setExportLoading(true);
     setExportError(null);
     try {
-      // Fechas sin zona: el backend las toma en el horario elegido (params.timezone).
-      let startISO: string | undefined;
-      let endISO: string | undefined;
-      if (exportStartDate) {
-        const hhmm = exportStartTime ? exportStartTime : '00:00';
-        startISO = `${exportStartDate}T${hhmm}:00`;
-      }
-      if (exportEndDate) {
-        const hhmm = exportEndTime ? exportEndTime : '23:59';
-        endISO = `${exportEndDate}T${hhmm}:59`;
-      }
-
       // Obtener campos de metadata seleccionados
       const selectedMetadataFields = Object.entries(metadataFields)
         .filter(([_, selected]) => selected)
@@ -1695,58 +1761,16 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       const finalSelectedColumns = [...selectedColumns];
       if (selectedMetadataFields.length > 0 && !finalSelectedColumns.includes('metadata')) {
         finalSelectedColumns.push('metadata');
-        // console.log('🔍 Agregando metadata a las columnas solicitadas:', finalSelectedColumns);
-        // console.log('🔍 Campos de metadata seleccionados:', selectedMetadataFields);
       }
 
       // Construir filtros para exportación con columnas seleccionadas
       const params: any = {
-        client_id: clientId,
+        ...exportFilterParams(),
         columns: finalSelectedColumns,
         sort_order: sortOrderFilter,
-        timezone: exportTimezone
       };
       if (includeDynamicVariables) params.include_dynamic_variables = true;
       if (includePostCallAnalysis) params.include_post_call_analysis = true;
-      if (exportStatus) params.status = exportStatus;
-      
-      // Agregar filtro de número de teléfono (normalizar el número)
-      if (phoneNumberFilter) {
-        const normalizedPhone = normalizePhoneNumber(phoneNumberFilter);
-        // console.log('Exportación - Número original:', phoneNumberFilter);
-        // console.log('Exportación - Número normalizado:', normalizedPhone);
-        params.to_number_norm = normalizedPhone;
-      }
-      
-      // Agregar filtro de interés
-      if (interestFilter) {
-        params.interest = interestFilter;
-      }
-      
-      // Agregar filtro de tipo de vivienda
-      if (tipoViviendaFilter) {
-        params.tipo_vivienda = tipoViviendaFilter;
-      }
-      
-      // Agregar filtro de motivo de desconexión (end_reason en la base de datos)
-      if (disconnectionReasonFilter) {
-        params.end_reason = disconnectionReasonFilter;
-      }
-      
-      // Agregar filtro de base de datos (bdd)
-      if (appliedDatabaseFilter && appliedDatabaseFilter.trim()) {
-        params.bdd = appliedDatabaseFilter.trim();
-      }
-
-      // El resto de los filtros de la tabla: sin esto el export traía todo el rango
-      // Uno solo viaja como texto, igual que antes: así funciona aunque el backend no esté actualizado.
-      if (exportAgentIds.length) params.agent_id = exportAgentIds.length === 1 ? exportAgentIds[0] : exportAgentIds;
-      if (exportCampaignIds.length) params.campaign_id = exportCampaignIds.length === 1 ? exportCampaignIds[0] : exportCampaignIds;
-      if (searchTerm && searchTerm.trim()) params.call_id = searchTerm.trim();
-      Object.assign(params, durationParams());
-      
-      if (startISO) params.fecha_inicio = startISO;
-      if (endISO) params.fecha_fin = endISO;
 
       if (isReport) {
         // Mismos filtros; las columnas y los datos del proveedor los decide el backend.
@@ -1754,7 +1778,24 @@ export function Recordings({ onNavigate }: RecordingsProps) {
         try { localStorage.setItem(reportFieldsKey, JSON.stringify(reportFields)); } catch { /* sin almacenamiento */ }
         // Las columnas van en el orden del reporte, no en el que se fueron marcando.
         const columns = REPORT_COLUMNS.map((c) => c.key).filter((k) => reportFields.columns.includes(k));
-        const report = await exportCallReport({ ...filters, client_id: clientId, report: { ...reportFields, columns } });
+        // Datos fijos por producto: se guardan para la próxima (para todos los del cliente) y van
+        // en el pedido, así el reporte sale con lo escrito aunque no se hayan podido guardar.
+        const products = reportRows.map(({ label, bot, vertical, message }) => ({ label, bot, vertical, message }));
+        if (products.length) {
+          try {
+            const saved = await saveReportProducts(clientId, products);
+            if (saved.storage) setReportEdits({});
+            else toast.warning('El reporte sale con lo escrito, pero no quedó guardado: falta crear la tabla en la base.');
+          } catch {
+            toast.warning('El reporte sale con lo escrito, pero no se pudo guardar para la próxima vez.');
+          }
+        }
+        const report = await exportCallReport({
+          ...filters,
+          client_id: clientId,
+          // bot/vertical/message sueltos ya no se usan: van por producto.
+          report: { ...reportFields, bot: '', vertical: '', message: '', columns, ...(products.length ? { products } : {}) },
+        });
         if (report.total === 0) {
           setExportError('No hay llamadas en el rango seleccionado.');
           return;
@@ -3752,25 +3793,18 @@ export function Recordings({ onNavigate }: RecordingsProps) {
               {exportFormat === 'reporte' && (
                 <div>
                   <h4 className="text-md font-medium text-gray-800 mb-1">Datos fijos del reporte</h4>
-                  <p className="text-xs text-gray-500 mb-3">Se repiten en todas las filas. Quedan guardados para la próxima vez.</p>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {([
-                      ['bot', 'Nombre del bot', 'Ej. GEDC_MELI_BR_VOZ_Sellers_OUT'],
-                      ['vertical', 'Vertical', 'Ej. Sellers'],
-                      ['message', 'Código de mensaje', 'Ej. 1'],
-                    ] as const).map(([key, title, placeholder]) => (
-                      <div key={key}>
-                        <label htmlFor={`report-${key}`} className="block text-sm font-medium text-gray-700 mb-2">{title}</label>
-                        <Input
-                          id={`report-${key}`}
-                          value={reportFields[key]}
-                          placeholder={placeholder}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setReportFields({ ...reportFields, [key]: e.target.value })}
-                          disabled={exportLoading}
-                        />
-                      </div>
-                    ))}
-                  </div>
+                  <p className="text-xs text-gray-500 mb-3">
+                    Uno por producto (el agente sin la versión): cada llamada lleva los de su producto. Quedan guardados para todos los que exportan de este cliente.
+                  </p>
+                  <ReportProductFields
+                    rows={reportRows}
+                    suggestions={reportSuggestions}
+                    loading={reportProductsLoading}
+                    error={reportProductsError}
+                    needsRange={exportNeedsRange}
+                    disabled={exportLoading}
+                    onChange={(key, field, value) => setReportEdits((prev) => ({ ...prev, [key]: { ...prev[key], [field]: value } }))}
+                  />
                   <p className="text-xs text-gray-500 mt-3">
                     Con miles de llamadas puede tardar hasta un minuto y medio: el análisis de cada llamada se consulta al proveedor al exportar.
                   </p>
