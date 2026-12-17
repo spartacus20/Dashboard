@@ -621,9 +621,10 @@ export async function exportCallsWithColumns(
     tipo_vivienda?: string;
     end_reason?: string;
     bdd?: string;
-    agent_id?: string;
+    /** Uno o varios (el modal de exportar deja elegir varios). */
+    agent_id?: string | string[];
     call_id?: string;
-    campaign_id?: string;
+    campaign_id?: string | string[];
     min_duration_ms?: number;
     max_duration_ms?: number;
     sort_order?: 'ASC' | 'DESC';

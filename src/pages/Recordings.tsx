@@ -1,6 +1,6 @@
 import React from 'react';
 import { toast } from 'sonner';
-import { Play, Pause, Download, Clock, ChevronDown, ChevronUp, Search, X, Phone, ChevronLeft, ChevronRight, ListFilter, PhoneOff, RefreshCw, PhoneCall, Plus, User, Send, CalendarDays } from 'lucide-react';
+import { Play, Pause, Download, Clock, ChevronDown, ChevronUp, Search, X, Phone, ChevronLeft, ChevronRight, ListFilter, PhoneOff, RefreshCw, PhoneCall, Plus, User, Send, CalendarDays, Megaphone } from 'lucide-react';
 import type { DetailedRetellCall, FilterCriteria, RetellAgent, RetellPhoneNumber } from '../types';
 import { useCallsContext } from '../context/CallsContext';
 import { useDashboardRoute, navigateDashboard } from '../lib/dashboardRoute';
@@ -8,8 +8,9 @@ import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { listCalls, exportCallsWithColumns, exportCallReport, fetchAgents, createPhoneCall, getCallTranscript, getAudioUrl, getCallAgents } from '../api';
 import type { CallAgent } from '../api';
-import { NO_CAMPAIGN, campaignLabel, useCallCampaigns } from '../hooks/useCallCampaigns';
-import { CampaignFilter, CampaignList } from '../components/CampaignFilter';
+import { NO_CAMPAIGN, campaignDate, campaignLabel, campaignName as nameOfCampaign, useCallCampaigns } from '../hooks/useCallCampaigns';
+import { MultiSelectFilter } from '../components/recordings/MultiSelectFilter';
+import { CampaignList } from '../components/CampaignFilter';
 import { RECORDINGS_PAGE_SIZE, RECORDINGS_PAGE_SIZE_OPTIONS } from '../lib/constants';
 
 // Formatea el motivo de fin/desconexión crudo (ej. "agent_hangup") a texto
@@ -783,9 +784,10 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   const [exportStartTime, setExportStartTime] = React.useState('');
   const [exportEndTime, setExportEndTime] = React.useState('');
   // Agente y estado del export: arrancan con los de la tabla y se pueden cambiar en el modal
-  const [exportAgentId, setExportAgentId] = React.useState<string | null>(null);
+  // Varios a la vez: [] = todos.
+  const [exportAgentIds, setExportAgentIds] = React.useState<string[]>([]);
   // Campaña del export: arranca con la de la tabla y se puede cambiar en el modal
-  const [exportCampaignId, setExportCampaignId] = React.useState<string | null>(null);
+  const [exportCampaignIds, setExportCampaignIds] = React.useState<string[]>([]);
   const [exportStatus, setExportStatus] = React.useState<string | null>(null);
   const [exportLoading, setExportLoading] = React.useState(false);
   const [exportError, setExportError] = React.useState<string | null>(null);
@@ -1564,8 +1566,8 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     }
     setExportError(null);
     
-    setExportAgentId(agentIdFilter);
-    setExportCampaignId(campaignFilter);
+    setExportAgentIds(agentIdFilter ? [agentIdFilter] : []);
+    setExportCampaignIds(campaignFilter ? [campaignFilter] : []);
     setExportStatus(statusFilter);
 
     // Validar y cargar metadata del session storage al abrir el modal
@@ -1640,9 +1642,11 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       return;
     }
     // Validación de fechas
-    // Con una campaña elegida alcanza: se exporta entera. "Sin campaña" no cuenta: sería todo el historial.
-    if (!exportStartDate && !exportEndDate && (!exportCampaignId || exportCampaignId === NO_CAMPAIGN)) {
-      setExportError('Elegí una campaña o al menos una fecha (inicio o fin).');
+    // Con campañas elegidas alcanza: se exportan enteras. "Sin campaña" no cuenta: sería todo el historial.
+    if (!exportStartDate && !exportEndDate && (!exportCampaignIds.length || exportCampaignIds.includes(NO_CAMPAIGN))) {
+      setExportError(exportCampaignIds.includes(NO_CAMPAIGN)
+        ? 'Con "Sin campaña" elegida, poné al menos una fecha (inicio o fin).'
+        : 'Elegí una campaña o al menos una fecha (inicio o fin).');
       return;
     }
     
@@ -1727,8 +1731,9 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       }
 
       // El resto de los filtros de la tabla: sin esto el export traía todo el rango
-      if (exportAgentId) params.agent_id = exportAgentId;
-      if (exportCampaignId) params.campaign_id = exportCampaignId;
+      // Uno solo viaja como texto, igual que antes: así funciona aunque el backend no esté actualizado.
+      if (exportAgentIds.length) params.agent_id = exportAgentIds.length === 1 ? exportAgentIds[0] : exportAgentIds;
+      if (exportCampaignIds.length) params.campaign_id = exportCampaignIds.length === 1 ? exportCampaignIds[0] : exportCampaignIds;
       if (searchTerm && searchTerm.trim()) params.call_id = searchTerm.trim();
       Object.assign(params, durationParams());
       
@@ -1895,13 +1900,16 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     }
   };
 
-  // Elegir una campaña en el modal de exportar: igual que en la tabla, el rango pasa a ser
-  // desde que se lanzó hasta hoy (con el rango de la tabla podría quedar afuera).
-  const handleExportCampaign = (value: string | null) => {
-    setExportCampaignId(value);
-    const launchedAt = campaigns.find(c => c.id === value)?.launched_at;
-    if (launchedAt) {
-      setExportStartDate(new Date(launchedAt).toISOString().slice(0, 10));
+  // Elegir campañas en el modal de exportar: igual que en la tabla, el rango pasa a ser desde
+  // que se lanzó la más vieja hasta hoy (con el rango de la tabla podrían quedar afuera).
+  const handleExportCampaigns = (values: string[]) => {
+    setExportCampaignIds(values);
+    const launched = campaigns
+      .filter(c => values.includes(c.id) && c.launched_at)
+      .map(c => new Date(c.launched_at as string).getTime())
+      .filter(t => !Number.isNaN(t));
+    if (launched.length) {
+      setExportStartDate(new Date(Math.min(...launched)).toISOString().slice(0, 10));
       setExportStartTime('');
       setExportEndDate(new Date().toISOString().slice(0, 10));
       setExportEndTime('');
@@ -3657,33 +3665,40 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {campaigns.length > 0 && (
                     <div className="sm:col-span-2">
-                      <span className="block text-sm font-medium text-gray-700 mb-2">Campaña</span>
-                      <CampaignFilter
-                        campaigns={campaigns}
-                        value={exportCampaignId ?? ''}
-                        onChange={(value) => handleExportCampaign(value || null)}
+                      <span className="block text-sm font-medium text-gray-700 mb-2">Campañas</span>
+                      <MultiSelectFilter
+                        options={[
+                          { value: NO_CAMPAIGN, label: 'Sin campaña', pinned: true },
+                          ...campaigns.map(c => ({ value: c.id, label: nameOfCampaign(c), hint: campaignDate(c) })),
+                        ]}
+                        value={exportCampaignIds}
+                        onChange={handleExportCampaigns}
+                        allLabel="Todas las campañas"
+                        noun={['campaña', 'campañas']}
+                        icon={<Megaphone className="h-4 w-4" />}
+                        searchPlaceholder="Buscar por nombre o fecha"
+                        disabled={exportLoading}
                       />
                       <p className="mt-1 text-xs text-slate-500">
-                        {exportCampaignId
-                          ? 'Solo las llamadas de esta campaña. Al elegirla, el rango va desde que se lanzó hasta hoy.'
-                          : 'Todas las campañas. Elegí una para exportar solo sus llamadas.'}
+                        {exportCampaignIds.length
+                          ? `Solo las llamadas de ${exportCampaignIds.length === 1 ? 'esta campaña' : 'estas campañas'}. Al elegir, el rango va desde que se lanzó la más vieja hasta hoy.`
+                          : 'Todas las campañas. Elegí una o varias para exportar solo sus llamadas.'}
                       </p>
                     </div>
                   )}
                   <div>
-                    <label htmlFor="export-agent" className="block text-sm font-medium text-gray-700 mb-2">Agente</label>
-                    <select
-                      id="export-agent"
-                      value={exportAgentId ?? ''}
-                      onChange={(e) => setExportAgentId(e.target.value || null)}
-                      className="w-full h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700"
+                    <span className="block text-sm font-medium text-gray-700 mb-2">Agentes</span>
+                    <MultiSelectFilter
+                      options={agentOptions.map(agent => ({ value: agent.id, label: agent.name }))}
+                      value={exportAgentIds}
+                      onChange={setExportAgentIds}
+                      allLabel="Todos los agentes"
+                      noun={['agente', 'agentes']}
+                      icon={<User className="h-4 w-4" />}
+                      searchPlaceholder="Buscar agente"
+                      loading={callAgentsLoading}
                       disabled={exportLoading}
-                    >
-                      <option value="">{callAgentsLoading ? 'Cargando agentes…' : 'Todos los agentes'}</option>
-                      {agentOptions.map(agent => (
-                        <option key={agent.id} value={agent.id}>{agent.name}</option>
-                      ))}
-                    </select>
+                    />
                   </div>
                   <div>
                     <label htmlFor="export-status" className="block text-sm font-medium text-gray-700 mb-2">Estado de la llamada</label>
@@ -3952,8 +3967,8 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                   setExportEndDate('');
                   setExportStartTime('');
                   setExportEndTime('');
-                  setExportAgentId(null);
-                  setExportCampaignId(null);
+                  setExportAgentIds([]);
+                  setExportCampaignIds([]);
                   setExportStatus(null);
                   setExportError(null);
                   setIncludeDynamicVariables(true);
