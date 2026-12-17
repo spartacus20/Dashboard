@@ -10,6 +10,8 @@ import { listCalls, exportCallsWithColumns, exportCallReport, fetchAgents, creat
 import type { CallAgent } from '../api';
 import { NO_CAMPAIGN, campaignDate, campaignLabel, campaignName as nameOfCampaign, useCallCampaigns } from '../hooks/useCallCampaigns';
 import { MultiSelectFilter } from '../components/recordings/MultiSelectFilter';
+import { EXPORT_ZONE_OPTIONS, LOCAL_ZONE, dayRangeIn, zoneLabel } from '../lib/exportZones';
+import { getUserTimezone } from '../lib/supabase';
 import { CampaignList } from '../components/CampaignFilter';
 import { RECORDINGS_PAGE_SIZE, RECORDINGS_PAGE_SIZE_OPTIONS } from '../lib/constants';
 
@@ -789,6 +791,8 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   // Campaña del export: arranca con la de la tabla y se puede cambiar en el modal
   const [exportCampaignIds, setExportCampaignIds] = React.useState<string[]>([]);
   const [exportStatus, setExportStatus] = React.useState<string | null>(null);
+  // Horario del export: en qué hora están el rango de fechas y la columna "Fecha y Hora".
+  const [exportTimezone, setExportTimezone] = React.useState(LOCAL_ZONE);
   const [exportLoading, setExportLoading] = React.useState(false);
   const [exportError, setExportError] = React.useState<string | null>(null);
   // Formato: CSV con columnas a elegir, o el reporte por llamada en Excel (una hoja por campaña)
@@ -1411,6 +1415,11 @@ export function Recordings({ onNavigate }: RecordingsProps) {
 
     // Crear encabezados basados en las columnas seleccionadas y campos de metadata
     const allColumns = [...selectedColumns];
+    // Al lado de la fecha, en qué hora está (con "hora de cada país" cambia de fila a fila).
+    if (selectedColumns.includes('created_at')) {
+      allColumns.splice(allColumns.indexOf('created_at') + 1, 0, 'zona_horaria');
+      columnLabels.zona_horaria = 'Zona horaria';
+    }
     selectedMetadataFields.forEach(field => {
       allColumns.push(`metadata_${field}`);
     });
@@ -1419,17 +1428,13 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     });
     const headers = allColumns.map(col => columnLabels[col] || col);
     
-    // Helper para formatear timestamp
-    const formatTimestampUTC = (ts: number | string | undefined): string => {
+    // Fecha y hora en la zona que mandó el backend para esa llamada. Sin zona (backend
+    // anterior), en UTC, que es como filtraba.
+    const formatTimestamp = (ts: number | string | undefined, timeZone: string): string => {
       if (!ts) return '';
-      if (typeof ts === 'string') {
-        const d = new Date(ts);
-        if (isNaN(d.getTime())) return ts;
-        return d.toLocaleString('es-ES', { timeZone: 'UTC' });
-      }
       const d = new Date(ts);
-      if (isNaN(d.getTime())) return '';
-      return d.toLocaleString('es-ES', { timeZone: 'UTC' });
+      if (isNaN(d.getTime())) return typeof ts === 'string' ? ts : '';
+      return d.toLocaleString('es-ES', { timeZone });
     };
 
     // Crear las filas de datos
@@ -1439,7 +1444,9 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       // Procesar columnas normales
       selectedColumns.forEach(column => {
         if (column === 'created_at') {
-          row[column] = formatTimestampUTC(call[column]);
+          const zone = call.zona_horaria || 'UTC';
+          row[column] = formatTimestamp(call[column], zone);
+          row.zona_horaria = zoneLabel(zone);
         } else if (column === 'duration') {
           // Formatear duración en MM:SS (call_logs.duration viene en milisegundos, como en la tabla)
           const duration = Math.floor((parseInt(call[column]) || 0) / 1000);
@@ -1667,16 +1674,16 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     setExportLoading(true);
     setExportError(null);
     try {
-      // Construir fechas UTC sin convertir husos: agregar 'Z' explícito
+      // Fechas sin zona: el backend las toma en el horario elegido (params.timezone).
       let startISO: string | undefined;
       let endISO: string | undefined;
       if (exportStartDate) {
         const hhmm = exportStartTime ? exportStartTime : '00:00';
-        startISO = `${exportStartDate}T${hhmm}:00Z`;
+        startISO = `${exportStartDate}T${hhmm}:00`;
       }
       if (exportEndDate) {
         const hhmm = exportEndTime ? exportEndTime : '23:59';
-        endISO = `${exportEndDate}T${hhmm}:59Z`;
+        endISO = `${exportEndDate}T${hhmm}:59`;
       }
 
       // Obtener campos de metadata seleccionados
@@ -1696,7 +1703,8 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       const params: any = {
         client_id: clientId,
         columns: finalSelectedColumns,
-        sort_order: sortOrderFilter
+        sort_order: sortOrderFilter,
+        timezone: exportTimezone
       };
       if (includeDynamicVariables) params.include_dynamic_variables = true;
       if (includePostCallAnalysis) params.include_post_call_analysis = true;
@@ -1902,6 +1910,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
 
   // Elegir campañas en el modal de exportar: igual que en la tabla, el rango pasa a ser desde
   // que se lanzó la más vieja hasta hoy (con el rango de la tabla podrían quedar afuera).
+  // Las fechas van en el horario elegido (con "hora de cada país", las que cubren a todos).
   const handleExportCampaigns = (values: string[]) => {
     setExportCampaignIds(values);
     const launched = campaigns
@@ -1909,9 +1918,10 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       .map(c => new Date(c.launched_at as string).getTime())
       .filter(t => !Number.isNaN(t));
     if (launched.length) {
-      setExportStartDate(new Date(Math.min(...launched)).toISOString().slice(0, 10));
+      const userZone = getUserTimezone();
+      setExportStartDate(dayRangeIn(Math.min(...launched), exportTimezone, userZone).first);
       setExportStartTime('');
-      setExportEndDate(new Date().toISOString().slice(0, 10));
+      setExportEndDate(dayRangeIn(Date.now(), exportTimezone, userZone).last);
       setExportEndTime('');
     }
   };
@@ -3613,6 +3623,23 @@ export function Recordings({ onNavigate }: RecordingsProps) {
               {/* Selección de fechas */}
               <div>
                 <h4 className="text-md font-medium text-gray-800 mb-3">Rango de fechas</h4>
+                <div className="mb-3">
+                  <label htmlFor="export-timezone" className="block text-sm font-medium text-gray-700 mb-2">Horario</label>
+                  <select
+                    id="export-timezone"
+                    value={exportTimezone}
+                    onChange={(e) => setExportTimezone(e.target.value)}
+                    className="w-full h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700"
+                    disabled={exportLoading}
+                  >
+                    {EXPORT_ZONE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {exportTimezone === LOCAL_ZONE
+                      ? 'Cada llamada en la hora de su país: el 16/12 de Brasil y el 16/12 de México, aunque vayan en el mismo archivo. Las fechas de abajo y la columna "Fecha y Hora" usan esa hora.'
+                      : `Las fechas de abajo y la columna "Fecha y Hora" están en hora de ${EXPORT_ZONE_OPTIONS.find(o => o.value === exportTimezone)?.label ?? exportTimezone}.`}
+                  </p>
+                </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Fecha inicial</label>
@@ -3970,6 +3997,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                   setExportAgentIds([]);
                   setExportCampaignIds([]);
                   setExportStatus(null);
+                  setExportTimezone(LOCAL_ZONE);
                   setExportError(null);
                   setIncludeDynamicVariables(true);
                   setIncludePostCallAnalysis(true);
