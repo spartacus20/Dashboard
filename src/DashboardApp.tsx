@@ -21,6 +21,7 @@ const Seguimientos = lazy(() => import('./pages/Seguimientos').then((m) => ({ de
 const Interesados = lazy(() => import('./pages/Interesados').then((m) => ({ default: m.Interesados })));
 const Presupuesto = lazy(() => import('./pages/Presupuesto').then((m) => ({ default: m.Presupuesto })));
 const Agentes = lazy(() => import('./pages/Agentes').then((m) => ({ default: m.Agentes })));
+const FrasesAgentes = lazy(() => import('./pages/FrasesAgentes').then((m) => ({ default: m.FrasesAgentes })));
 const Configuracion = lazy(() => import('./pages/Configuracion').then((m) => ({ default: m.Configuracion })));
 const Creditos = lazy(() => import('./pages/Creditos').then((m) => ({ default: m.Creditos })));
 const Planes = lazy(() => import('./pages/Planes').then((m) => ({ default: m.Planes })));
@@ -35,6 +36,7 @@ import {
   canAccessSeguimientos,
   canAccessAgentes,
   canAccessLanzamientoV2,
+  canAccessFrasesAgentes,
   canAccessDashboard,
   isAdmin,
   isClientActive,
@@ -172,6 +174,7 @@ function DashboardApp() {
   const [seguimientosEnabled, setSeguimientosEnabled] = React.useState(() => canAccessSeguimientos());
   const [agentesEnabled, setAgentesEnabled] = React.useState(() => canAccessAgentes());
   const [lanzamientoV2Enabled, setLanzamientoV2Enabled] = React.useState(() => canAccessLanzamientoV2());
+  const [frasesEnabled, setFrasesEnabled] = React.useState(() => canAccessFrasesAgentes());
   React.useEffect(() => {
     const update = () => {
       setTicketsEnabled(canAccessTickets());
@@ -182,6 +185,7 @@ function DashboardApp() {
       setSeguimientosEnabled(canAccessSeguimientos());
       setAgentesEnabled(canAccessAgentes());
       setLanzamientoV2Enabled(canAccessLanzamientoV2());
+      setFrasesEnabled(canAccessFrasesAgentes());
     };
     update();
     window.addEventListener('metadataUpdated', update);
@@ -227,6 +231,11 @@ function DashboardApp() {
       navigateDashboard('dashboard', undefined, { replace: true });
     }
   }, [currentPage, agentesEnabled]);
+  React.useEffect(() => {
+    if (currentPage === 'frases-agentes' && !frasesEnabled) {
+      navigateDashboard('dashboard', undefined, { replace: true });
+    }
+  }, [currentPage, frasesEnabled]);
   
   // Calculamos si la caché está activa
   const cacheStatus = lastUpdated 
@@ -443,6 +452,9 @@ function DashboardApp() {
         )}
         {currentPage === 'agentes' && agentesEnabled && (
           <Agentes onNavigate={goToPage} />
+        )}
+        {currentPage === 'frases-agentes' && frasesEnabled && (
+          <FrasesAgentes />
         )}
         {currentPage === 'configuracion' && (
           <Configuracion />
