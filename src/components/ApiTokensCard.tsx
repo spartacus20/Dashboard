@@ -10,6 +10,7 @@ import {
 } from "../services/api/apiTokens";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import { SkeletonTableRows } from "./ui/skeleton";
 
 const EXPIRACIONES = [
   { label: "30 días", value: 30 },
@@ -243,9 +244,7 @@ export function ApiTokensCard() {
 
       {/* Listado */}
       <div className="px-6 py-6">
-        {loading ? (
-          <p className="text-sm text-slate-500">Cargando tokens...</p>
-        ) : tokens.length === 0 ? (
+        {!loading && tokens.length === 0 ? (
           <div className="text-center py-8">
             <KeyRound className="w-8 h-8 text-slate-300 mx-auto mb-2" />
             <p className="text-sm text-slate-500">Todavía no generaste ningún token.</p>
@@ -263,8 +262,10 @@ export function ApiTokensCard() {
                   <th className="pb-2 font-medium sr-only">Acciones</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {tokens.map((token) => {
+              <tbody className="divide-y divide-slate-100" aria-busy={loading}>
+                {loading ? (
+                  <SkeletonTableRows rows={3} cols={6} cellClassName="py-3 pr-4" rowClassName="bg-white" />
+                ) : tokens.map((token) => {
                   const estado = estadoDe(token);
                   return (
                     <tr key={token.jti}>

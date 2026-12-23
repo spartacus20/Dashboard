@@ -14,6 +14,7 @@ import {
   fetchAgentPhrases,
   revertAgentPhraseChange,
 } from "../services/api/agentPhrases";
+import { Skeleton, SkeletonTableRows } from "../components/ui/skeleton";
 
 // Agentes (módulo "frases_agentes"): el cliente cambia lo primero que dice cada agente y el cambio
 // se aplica en el agente (Retell o CallShift) desde la próxima llamada. Antes iba y venía un Excel.
@@ -202,9 +203,7 @@ function HistoryModal({ agentTitle, changes, loading, revertingId, onRevert, onC
           </thead>
           <tbody>
             {loading && !changes.length ? (
-              <tr><td colSpan={5} className="py-10 text-center text-gray-400">
-                <div className="flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /><span className="text-sm">Cargando…</span></div>
-              </td></tr>
+              <SkeletonTableRows rows={3} cols={5} />
             ) : !changes.length ? (
               <tr><td colSpan={5} className="py-10 text-center text-sm text-gray-400">Todavía no se cambió ninguna frase de este agente.</td></tr>
             ) : changes.map((c, idx) => (
@@ -428,7 +427,7 @@ export function FrasesAgentes() {
           <div className="rounded-xl border border-gray-200 shadow-sm overflow-hidden">
             <div className="bg-[#0a2a5a] px-5 py-3 flex items-center justify-between">
               <span className="text-white text-sm font-semibold">
-                {loadingList ? "Cargando…" : `${agents.length} agente${agents.length !== 1 ? "s" : ""}`}
+                {loadingList ? <Skeleton className="inline-block h-4 w-20 align-middle bg-white/20" /> : `${agents.length} agente${agents.length !== 1 ? "s" : ""}`}
               </span>
               <div className="flex items-center gap-2 bg-white/10 border border-white/20 rounded-lg px-3 py-1.5">
                 <Search className="w-3.5 h-3.5 text-white/60 shrink-0" />
@@ -454,9 +453,7 @@ export function FrasesAgentes() {
                 </thead>
                 <tbody>
                   {loadingList ? (
-                    <tr><td colSpan={5} className="py-16 text-center text-gray-400">
-                      <div className="flex items-center justify-center gap-2"><Loader2 className="w-5 h-5 animate-spin" /><span className="text-sm">Cargando agentes…</span></div>
-                    </td></tr>
+                    <SkeletonTableRows rows={6} cols={5} />
                   ) : filtered.length === 0 ? (
                     <tr><td colSpan={5} className="py-16 text-center text-gray-400">
                       <Bot className="w-8 h-8 mx-auto mb-2 opacity-30" />
@@ -525,8 +522,16 @@ export function FrasesAgentes() {
       </p>
 
       {loadingDetail && !detail && (
-        <div className="flex items-center justify-center py-16 text-gray-400">
-          <Loader2 className="w-5 h-5 animate-spin mr-2" /><span className="text-sm">Leyendo el agente…</span>
+        <div className="grid gap-5 xl:grid-cols-2 items-start" aria-busy="true">
+          {Array.from({ length: selected.provider === "callshift" ? 1 : 2 }, (_, i) => (
+            <div key={i} className="rounded-xl border border-gray-200 shadow-sm overflow-hidden bg-white">
+              <div className="bg-[#0a2a5a] px-5 py-3.5"><Skeleton className="h-4 w-48 bg-white/20" /></div>
+              <div className="px-5 py-4 space-y-3">
+                <Skeleton className="h-[84px] w-full rounded-lg" />
+                <Skeleton className="h-3 w-2/5" />
+              </div>
+            </div>
+          ))}
         </div>
       )}
       {detailError && !loadingDetail && <ErrorBox>{detailError}</ErrorBox>}

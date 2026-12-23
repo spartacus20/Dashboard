@@ -16,6 +16,7 @@ import { EXPORT_ZONE_OPTIONS, LOCAL_ZONE, dayRangeIn, zoneHint, zoneLabel } from
 import { getUserTimezone } from '../lib/supabase';
 import { CampaignList } from '../components/CampaignFilter';
 import { RECORDINGS_PAGE_SIZE, RECORDINGS_PAGE_SIZE_OPTIONS } from '../lib/constants';
+import { Skeleton, SkeletonTableRows } from '../components/ui/skeleton';
 
 // Formatea el motivo de fin/desconexión crudo (ej. "agent_hangup") a texto
 // legible ("Agent Hangup"): separa por _ / - / espacios y capitaliza cada
@@ -93,9 +94,6 @@ const Badge = ({ children, variant = "default", className = "" }: { children: Re
   );
 };
 
-const Skeleton = ({ className = "", ...props }) => (
-  <div className={`animate-pulse rounded-md bg-slate-200 ${className}`} {...props} />
-);
 
 
 // Componente Select simplificado
@@ -213,9 +211,8 @@ function formatCost(cost: number): string {
 
 // Componente de skeleton para las grabaciones
 const RecordingsSkeleton = () => {
-  const cols = ['w-28', 'w-12', 'w-24', 'w-24', 'w-48', 'w-16'];
   return (
-    <div className="rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm">
+    <div className="mb-6 rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm" aria-busy="true" aria-label="Cargando">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 border-b border-slate-200">
@@ -228,15 +225,7 @@ const RecordingsSkeleton = () => {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {[...Array(8)].map((_, i) => (
-              <tr key={i}>
-                {cols.map((w, j) => (
-                  <td key={j} className="px-4 py-3">
-                    <Skeleton className={`h-3.5 ${w} rounded`} />
-                  </td>
-                ))}
-              </tr>
-            ))}
+            <SkeletonTableRows rows={8} cols={6} cellClassName="px-4 py-3" rowClassName="border-b-0" />
           </tbody>
         </table>
       </div>
@@ -3480,9 +3469,12 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                   </CardHeader>
                   <CardContent className="p-4">
                     {loadingModalTranscript ? (
-                      <div className="flex items-center gap-2 py-6 text-slate-500 text-sm">
-                        <RefreshCw className="w-4 h-4 animate-spin text-blue-500" />
-                        Cargando transcripción...
+                      <div className="space-y-3" aria-busy="true" aria-label="Cargando">
+                        {['w-3/4', 'w-1/2', 'w-5/6', 'w-2/5', 'w-2/3'].map((w, i) => (
+                          <div key={i} className={`p-3 rounded-lg ${i % 2 ? 'bg-slate-200/60' : 'bg-slate-100'}`}>
+                            <Skeleton className={`h-3.5 ${w} bg-slate-300/60`} />
+                          </div>
+                        ))}
                       </div>
                     ) : (
                       <div className="space-y-3">

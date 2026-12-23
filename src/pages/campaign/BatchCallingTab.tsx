@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
+import { Skeleton } from '../../components/ui/skeleton';
 import { Settings, X, RefreshCw, Save, XCircle, CheckCircle2, AlertCircle } from 'lucide-react';
 import { BASE_URL, canAccessSeguimientos, getStoredClientId } from '../../lib/supabase';
 import { authedFetch } from '../../services/api/http';
@@ -981,8 +982,25 @@ export function BatchCallingTab({ apiKeys, workspaceNameByApiKey, initialAgent }
             </div>
 
             {loadingConfig ? (
-              <div className="flex items-center gap-2 text-sm text-gray-400">
-                <RefreshCw className="w-4 h-4 animate-spin" /> Cargando…
+              <div className="space-y-5" aria-busy="true" aria-label="Cargando">
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-48" />
+                  <div className="flex items-center gap-3">
+                    <Skeleton className="h-9 w-24" />
+                    <Skeleton className="h-3.5 w-52" />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-56" />
+                  <Skeleton className="h-3 w-3/4" />
+                  {Array.from({ length: 3 }, (_, i) => (
+                    <div key={i} className="flex items-center gap-3">
+                      <Skeleton className="h-3.5 w-28 shrink-0" />
+                      <Skeleton className="h-8 w-20" />
+                      <Skeleton className="h-3 w-12" />
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : (
               <div className="space-y-5">

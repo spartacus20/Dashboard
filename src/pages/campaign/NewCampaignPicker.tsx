@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Bot, ChevronDown, ChevronRight, Folder, Loader2, Search, X } from 'lucide-react';
+import { AlertCircle, Bot, ChevronDown, ChevronRight, Folder, Search, X } from 'lucide-react';
 import { fetchAgents } from '../../api';
 import { fetchAgentFolders, type AgentFoldersInfo } from '../../services/api/agentFolders';
 import type { CallshiftAgent, CallshiftPhone } from '../../services/api/callshift';
 import type { UseBatchWorkspacesResult } from '../../hooks/useBatchWorkspaces';
+import { Skeleton } from '../../components/ui/skeleton';
 import { AgentChoice, RetellRoute } from './unifiedCampaigns';
 
 // Primer paso de "Nueva campaña": elegir el agente entre TODOS los del cliente, de
@@ -300,9 +301,15 @@ export function NewCampaignPicker({
           ))}
 
           {anyLoading && (
-            <div className="flex items-center justify-center gap-2 py-3 text-sm text-slate-400">
-              <Loader2 className="w-4 h-4 animate-spin" />
-              Cargando agentes…
+            // Agentes de mentira con la forma de los botones de la lista (menos si ya hay algunos).
+            <div className="space-y-1.5" aria-busy="true" aria-label="Cargando">
+              {Array.from({ length: allItems.length ? 2 : 5 }, (_, i) => (
+                <div key={i} className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-3">
+                  <Skeleton className="w-4 h-4 shrink-0 rounded" />
+                  <Skeleton className={`h-3.5 ${['w-1/2', 'w-2/3', 'w-2/5'][i % 3]}`} />
+                  <Skeleton className="ml-auto w-4 h-4 shrink-0 rounded" />
+                </div>
+              ))}
             </div>
           )}
 

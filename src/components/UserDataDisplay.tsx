@@ -1,5 +1,6 @@
 import React from 'react'
 import { useUserData } from '../hooks/useDashboardData'
+import { Skeleton, SkeletonText } from './ui/skeleton'
 
 const UserDataDisplay: React.FC = () => {
   const { 
@@ -15,7 +16,29 @@ const UserDataDisplay: React.FC = () => {
   } = useUserData()
 
   if (loading) {
-    return <div>Cargando datos del usuario...</div>
+    return (
+      <div className="p-4 bg-gray-100 rounded-lg" aria-busy="true" aria-label="Cargando">
+        <Skeleton className="h-6 w-72 mb-4" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="bg-white p-4 rounded shadow space-y-3">
+            <Skeleton className="h-4 w-40" />
+            <SkeletonText lines={4} />
+          </div>
+          <div className="bg-white p-4 rounded shadow space-y-3">
+            <Skeleton className="h-4 w-36" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+          <div className="bg-white p-4 rounded shadow md:col-span-2 space-y-3">
+            <Skeleton className="h-4 w-44" />
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {Array.from({ length: 4 }, (_, i) => (
+                <Skeleton key={i} className="h-16 rounded" />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   return (

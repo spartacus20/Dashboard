@@ -5,6 +5,7 @@ import { useCallsContext } from '../context/CallsContext';
 import { useDashboardRoute, navigateDashboard } from '../lib/dashboardRoute';
 import { AlertCircle, ClipboardList, Pencil, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { Button } from '../components/ui/button';
+import { Skeleton } from '../components/ui/skeleton';
 
 interface TicketsProps {
   onNavigate: (page: string) => void;
@@ -251,12 +252,29 @@ export function Tickets({ onNavigate: _onNavigate }: TicketsProps) {
         <div className="p-6 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-blue-50">
           <h3 className="text-lg font-semibold text-slate-800 flex items-center gap-2">
             <ClipboardList className="w-5 h-5 text-[#7f19e6]" />
-            Tus tickets ({tickets.length})
+            Tus tickets ({loading ? <Skeleton className="inline-block h-4 w-6 align-middle" /> : tickets.length})
           </h3>
         </div>
         <div className="p-6 space-y-4">
           {loading ? (
-            <div className="text-slate-600">Cargando tickets...</div>
+            <div className="space-y-4" aria-busy="true" aria-label="Cargando">
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className="rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4 p-5">
+                  <div className="flex-1 w-full space-y-3">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="h-6 w-56" />
+                      <Skeleton className="h-6 w-24 rounded-full" />
+                    </div>
+                    <Skeleton className="h-3.5 w-3/4" />
+                    <Skeleton className="h-3 w-36" />
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    <Skeleton className="h-8 w-20" />
+                    <Skeleton className="h-8 w-24" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : tickets.length === 0 ? (
             <div className="text-slate-500 text-center py-8">
               No hay tickets cargados todavÃ­a.

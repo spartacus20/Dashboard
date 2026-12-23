@@ -6,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from '../ui/card';
+import { Skeleton } from '../ui/skeleton';
 
 interface LaunchRegionMetrics {
   europa: { total_llamadas: number; llamadas_contestadas: number; llamadas_fallidas: number };
@@ -45,8 +46,17 @@ export function LaunchRegionSection({
       </CardHeader>
       <CardContent>
         {launchRegionLoading ? (
-          <div className="py-4 text-sm text-slate-500">
-            Cargando métricas de lanzamiento por región...
+          <div className="grid gap-4 md:grid-cols-3" aria-busy="true" aria-label="Cargando">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="bg-slate-50 rounded-lg border border-slate-200 p-4 flex flex-col items-center gap-2"
+              >
+                <Skeleton className="h-3.5 w-16" />
+                <Skeleton className="h-7 w-20" />
+                <Skeleton className="h-3 w-40" />
+              </div>
+            ))}
           </div>
         ) : launchRegionError ? (
           <div className="py-4 text-sm text-red-600">{launchRegionError}</div>

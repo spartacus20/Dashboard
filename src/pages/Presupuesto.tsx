@@ -6,6 +6,7 @@ import {
   RefreshCw, Download,
 } from 'lucide-react';
 import { Card, CardContent } from '../components/ui/card';
+import { Skeleton, SkeletonTableRows } from '../components/ui/skeleton';
 import { EXCHANGE_RATE_FALLBACK, EXCHANGE_RATE_TIMEOUT_MS } from '../lib/constants';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -537,7 +538,21 @@ export function Presupuesto({ onNavigate: _onNavigate }: PresupuestoProps) {
       )}
 
       {/* ── Summary cards ──────────────────────────────────────────────────── */}
-      {!loading && (
+      {loading ? (
+        <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${8 - hiddenCards.size}, 1fr)` }} aria-busy="true" aria-label="Cargando">
+          {Array.from({ length: 8 - hiddenCards.size }, (_, i) => (
+            <Card key={i}>
+              <CardContent className="pt-4 pb-4 px-4 space-y-2.5">
+                <div className="flex items-center gap-1.5">
+                  <Skeleton className="h-4 w-4 rounded-full" />
+                  <Skeleton className="h-2.5 w-16" />
+                </div>
+                <Skeleton className="h-5 w-20 mx-auto" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : (
         <>
           {hiddenCards.size > 0 && (
             <div className="flex justify-end">
@@ -578,8 +593,22 @@ export function Presupuesto({ onNavigate: _onNavigate }: PresupuestoProps) {
 
       {/* ── Table ──────────────────────────────────────────────────────────── */}
       {loading ? (
-        <div className="flex items-center justify-center py-32 text-gray-400">
-          <Loader2 className="w-6 h-6 animate-spin mr-2" /><span className="text-sm">Cargando datos…</span>
+        <div className="rounded-xl border border-gray-200 shadow-sm overflow-hidden" aria-busy="true" aria-label="Cargando">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="bg-[#081f47]"><th colSpan={2 + vBase + vB2 + vB3} className="h-7 border-b border-[#1a3570]" /></tr>
+                <tr className="bg-[#0a2a5a]">
+                  {Array.from({ length: 2 + vBase + vB2 + vB3 }, (_, i) => (
+                    <th key={i} className="px-3 py-3"><Skeleton className="h-3 w-14 mx-auto bg-white/20" /></th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <SkeletonTableRows rows={10} cols={2 + vBase + vB2 + vB3} cellClassName="px-3 py-2.5" />
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : (
         <>

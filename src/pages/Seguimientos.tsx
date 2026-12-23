@@ -22,6 +22,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useCallsContext } from '../context/CallsContext';
+import { Skeleton, SkeletonTableRows } from '../components/ui/skeleton';
 import { isAdmin, canAccessSeguimientos } from '../lib/supabase';
 import { BASE_URL } from '../services/api/config';
 import {
@@ -427,9 +428,38 @@ export function Seguimientos({ onNavigate: _onNavigate }: SeguimientosProps) {
           {isCampaignMode && selectedBatchId === undefined && (
             <>
               {loadingCampaigns ? (
-                <div className="flex items-center justify-center py-16 text-gray-400 text-sm">
-                  <RefreshCw className="w-5 h-5 animate-spin mr-2" />
-                  Cargando campañas…
+                <div className="space-y-4" aria-busy="true" aria-label="Cargando">
+                  <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-2">
+                    {Array.from({ length: 6 }, (_, i) => (
+                      <div key={i} className="bg-white border border-gray-200 rounded-xl p-4 flex flex-col gap-2">
+                        <Skeleton className="h-3 w-24" />
+                        <Skeleton className="h-7 w-14" />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex flex-col gap-4">
+                    {Array.from({ length: 3 }, (_, i) => (
+                      <div key={i} className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="space-y-1.5 min-w-0 flex-1">
+                            <Skeleton className={`h-4 ${i % 2 ? 'w-1/4' : 'w-1/3'}`} />
+                            <Skeleton className="h-3 w-48" />
+                            <Skeleton className="h-3 w-28" />
+                          </div>
+                          <Skeleton className="h-5 w-16 rounded-full shrink-0" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Skeleton className="h-2 w-full rounded-full" />
+                          <div className="flex gap-3">
+                            <Skeleton className="h-3 w-20" />
+                            <Skeleton className="h-3 w-20" />
+                            <Skeleton className="h-3 w-16" />
+                          </div>
+                        </div>
+                        <div className="flex justify-end"><Skeleton className="h-4 w-28" /></div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               ) : campaigns.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-gray-400">
@@ -630,9 +660,21 @@ export function Seguimientos({ onNavigate: _onNavigate }: SeguimientosProps) {
               {/* Tabla */}
               <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
                 {loadingRecords ? (
-                  <div className="flex items-center justify-center py-16 text-gray-400 text-sm">
-                    <RefreshCw className="w-5 h-5 animate-spin mr-2" />
-                    Cargando…
+                  <div className="overflow-x-auto" aria-busy="true" aria-label="Cargando">
+                    <table className="w-full text-sm">
+                      <thead className="bg-gray-50 border-b border-gray-200">
+                        <tr>
+                          {['Contacto', 'Teléfono', 'Intentos', 'Estado', 'Primera llamada', 'Última llamada'].map(h => (
+                            <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                              {h}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <SkeletonTableRows rows={8} cols={6} cellClassName="px-4 py-3.5" />
+                      </tbody>
+                    </table>
                   </div>
                 ) : records.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-16 text-gray-400">
@@ -724,8 +766,26 @@ export function Seguimientos({ onNavigate: _onNavigate }: SeguimientosProps) {
       {activeTab === 'configuracion' && (
         <div className="max-w-2xl space-y-6">
           {loadingConfig ? (
-            <div className="flex items-center gap-2 text-sm text-gray-400">
-              <RefreshCw className="w-4 h-4 animate-spin" /> Cargando configuración…
+            <div className="space-y-6" aria-busy="true" aria-label="Cargando">
+              {userIsAdmin && (
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-2">
+                  <Skeleton className="h-3 w-40 bg-blue-100" />
+                  <Skeleton className="h-9 w-full bg-blue-100" />
+                  <Skeleton className="h-3 w-2/3 bg-blue-100" />
+                </div>
+              )}
+              {Array.from({ length: userIsAdmin ? 2 : 1 }, (_, i) => (
+                <div key={i} className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm space-y-5">
+                  <Skeleton className="h-5 w-48" />
+                  {Array.from({ length: 2 }, (_, j) => (
+                    <div key={j} className="space-y-2">
+                      <Skeleton className="h-4 w-40" />
+                      <Skeleton className="h-9 w-full" />
+                      <Skeleton className="h-3 w-1/2" />
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
           ) : (
             <>

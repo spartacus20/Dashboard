@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { Button } from '../components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { RefreshCw, Filter, Search, X, Phone, User, Calendar, Clock, FileText, ChevronDown, ChevronUp, Play, Pause, Download } from 'lucide-react';
+import { Skeleton } from '../components/ui/skeleton';
 import { useCallsContext } from '../context/CallsContext';
 import {
   getRecoveryCountsByAnalisisCodigo,
@@ -624,8 +625,19 @@ export function Recoveries({ onNavigate: _onNavigate }: RecoveriesProps) {
               </div>
             </div>
             {loading ? (
-              <div className="flex justify-center items-center h-[320px]">
-                <RefreshCw className="animate-spin h-10 w-10 text-[#0a2a5a]" />
+              <div className="flex flex-col md:flex-row items-center justify-center gap-8 py-4 min-h-[320px]" aria-busy="true" aria-label="Cargando">
+                <Skeleton className="h-60 w-60 shrink-0 rounded-full" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 w-full md:w-auto">
+                  {Array.from({ length: 8 }, (_, i) => (
+                    <div key={i} className="flex items-center gap-3">
+                      <Skeleton className="h-3 w-3 shrink-0 rounded-full" />
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-3.5 w-20" />
+                        <Skeleton className="h-3 w-16" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : countsToShow.length === 0 ? (
               <div className="flex justify-center items-center h-[320px] text-slate-500">
@@ -733,6 +745,17 @@ export function Recoveries({ onNavigate: _onNavigate }: RecoveriesProps) {
                     </div>
                   );
                 })}
+                {loading && countsToShow.length === 0 &&
+                  Array.from({ length: 5 }, (_, i) => (
+                    <div key={i} className="flex items-center gap-3 p-3 rounded-xl border border-slate-100">
+                      <Skeleton className="h-9 w-9 shrink-0 rounded-lg" />
+                      <div className="flex-1 space-y-1.5">
+                        <Skeleton className="h-3.5 w-2/3" />
+                        <Skeleton className="h-3 w-1/3" />
+                      </div>
+                      <Skeleton className="h-5 w-10 shrink-0" />
+                    </div>
+                  ))}
                 {countsToShow.length === 0 && !loading && (
                   <div className="p-4 rounded-xl bg-slate-100 border border-slate-200 text-center text-slate-500">
                     Sin registros
@@ -762,7 +785,7 @@ export function Recoveries({ onNavigate: _onNavigate }: RecoveriesProps) {
               <div className="mt-8 pt-6 border-t border-slate-200">
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 font-medium">Total Registros</span>
-                  <span className="text-2xl font-black text-[#0a2a5a]">{totalRegistros.toLocaleString()}</span>
+                  <span className="text-2xl font-black text-[#0a2a5a]">{loading ? <Skeleton className="inline-block h-7 w-16 align-middle" /> : totalRegistros.toLocaleString()}</span>
                 </div>
               </div>
             </div>
@@ -828,8 +851,35 @@ export function Recoveries({ onNavigate: _onNavigate }: RecoveriesProps) {
             </div>
           )}
           {loadingTable ? (
-            <div className="flex justify-center items-center py-16">
-              <RefreshCw className="animate-spin h-8 w-8 text-[#0a2a5a]" />
+            <div className="p-6 space-y-4" aria-busy="true" aria-label="Cargando">
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className="bg-white border border-slate-200 shadow-xl shadow-slate-200/50 rounded-[16px] p-6">
+                  <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
+                    <div className="flex items-start gap-4">
+                      <Skeleton className="h-12 w-12 shrink-0 rounded-xl" />
+                      <div className="space-y-2 pt-1">
+                        <Skeleton className="h-5 w-48" />
+                        <Skeleton className="h-3.5 w-72" />
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Skeleton className="h-7 w-14 rounded-lg" />
+                      <Skeleton className="h-6 w-20 rounded-full" />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-2">
+                    <div className="space-y-3">
+                      <Skeleton className="h-3.5 w-40" />
+                      <Skeleton className="h-3.5 w-32" />
+                      <Skeleton className="h-3.5 w-28" />
+                    </div>
+                    <div className="md:col-span-2 space-y-3">
+                      <Skeleton className="h-20 w-full rounded-xl" />
+                      <Skeleton className="h-9 w-44 rounded-lg" />
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           ) : filteredLlamadas.length === 0 ? (
             <div className="text-center py-16 text-slate-500">

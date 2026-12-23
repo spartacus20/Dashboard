@@ -20,6 +20,7 @@ import { McpKeysCard } from "../components/McpKeysCard";
 import { CreditsCard } from "../components/CreditsCard";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { Skeleton } from "../components/ui/skeleton";
 
 function formatAccountDate(dateString: string | null): string {
   if (!dateString) return "—";
@@ -349,11 +350,13 @@ export function Configuracion() {
                 <p className="text-sm font-medium text-slate-700">
                   Activa desde
                 </p>
-                <p className="text-sm text-slate-900 mt-0.5">
-                  {loadingAccount && !activeSince
-                    ? "Cargando..."
-                    : formatAccountDate(activeSince)}
-                </p>
+                {loadingAccount && !activeSince ? (
+                  <Skeleton className="h-4 w-32 mt-1" />
+                ) : (
+                  <p className="text-sm text-slate-900 mt-0.5">
+                    {formatAccountDate(activeSince)}
+                  </p>
+                )}
                 <p className="text-xs text-slate-500 mt-1">
                   Estado actual:{" "}
                   <span

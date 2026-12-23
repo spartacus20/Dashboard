@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
+import { Skeleton } from '../components/ui/skeleton';
 import { Phone, PhoneCall, PhoneOff, Link, MousePointer, Ban, RefreshCw, Calendar, TrendingUp, Globe, CalendarDays, Lock, Activity, ChevronLeft, ChevronRight, Check, ChevronDown, Download, X } from 'lucide-react';
 import { fetchLanzamientoMetricsToday, fetchLanzamientoMetricsCustom, fetchAsistenciaFunnelMetrics, fetchLanzamientoMetricsDailyRange, type DailyLanzamientoMetric } from '../api';
 import { REGION_OPTIONS, REGION_PAISES, COUNTRY_FLAGS } from '../lib/constants';
@@ -740,10 +741,58 @@ const Lanzamiento: React.FC = () => {
 
       {/* Métricas principales */}
       {loading ? (
-        <div className="flex justify-center items-center py-12">
-          <div className="flex items-center space-x-2">
-            <RefreshCw className="animate-spin h-5 w-5 text-blue-600" />
-            <span className="text-gray-600">Cargando métricas...</span>
+        // Misma forma que las métricas: resumen, 6 tarjetas y tarjetas por país.
+        <div className="space-y-6" aria-busy="true" aria-label="Cargando">
+          <Card>
+            <CardHeader>
+              <Skeleton className="h-6 w-56" />
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-4 md:grid-cols-3">
+                {Array.from({ length: 3 }, (_, i) => (
+                  <div key={i} className="flex flex-col items-center gap-2 p-4 bg-gray-50 rounded-lg">
+                    <Skeleton className="h-7 w-16" />
+                    <Skeleton className="h-3.5 w-32" />
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            {Array.from({ length: 6 }, (_, i) => (
+              <Card key={i}>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <Skeleton className="h-3.5 w-24" />
+                  <Skeleton className="h-8 w-8 rounded-full" />
+                </CardHeader>
+                <CardContent>
+                  <Skeleton className="h-7 w-16" />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          <div>
+            <div className="flex items-center justify-between gap-4 mb-4">
+              <Skeleton className="h-8 w-56" />
+              <Skeleton className="h-9 w-52" />
+            </div>
+            <div className="flex gap-6 overflow-hidden">
+              {Array.from({ length: 3 }, (_, i) => (
+                <Card key={i} className="flex-shrink-0 w-[300px]">
+                  <CardHeader className="pb-2">
+                    <Skeleton className="h-5 w-32" />
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {Array.from({ length: 5 }, (_, j) => (
+                      <div key={j} className="flex items-center justify-between">
+                        <Skeleton className="h-3.5 w-28" />
+                        <Skeleton className="h-3.5 w-12" />
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
           </div>
         </div>
       ) : error ? (
@@ -766,10 +815,7 @@ const Lanzamiento: React.FC = () => {
             <CardContent>
               {timeRange === 'custom' && (loadingDaily || dailyChartData.length > 0) ? (
                 loadingDaily ? (
-                  <div className="flex items-center justify-center py-10 gap-2 text-muted-foreground">
-                    <RefreshCw className="animate-spin h-4 w-4" />
-                    <span className="text-sm">Cargando tendencia diaria...</span>
-                  </div>
+                  <Skeleton className="h-64 w-full rounded-lg" aria-busy="true" aria-label="Cargando" />
                 ) : (
                   <div className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
@@ -1133,9 +1179,10 @@ const Lanzamiento: React.FC = () => {
               </CardHeader>
               <CardContent>
                 {loadingFunnel ? (
-                  <div className="flex items-center space-x-2 py-4">
-                    <RefreshCw className="animate-spin h-4 w-4 text-blue-600" />
-                    <span className="text-gray-600 text-sm">Calculando funnel...</span>
+                  <div className="flex flex-col items-center gap-1 max-w-xl mx-auto mb-6" aria-busy="true" aria-label="Cargando">
+                    {['w-full', 'w-[92%]', 'w-[84%]'].map((w) => (
+                      <Skeleton key={w} className={`${w} h-14 rounded-lg`} />
+                    ))}
                   </div>
                 ) : (
                   <>

@@ -24,6 +24,7 @@ import { authedFetch } from '../services/api/http';
 import { canAccessLanzamientoV2, getUserTimezone } from '../lib/supabase';
 import { getPeriodRange, formatMadridDateYYYYMMDD } from '../lib/dateUtils';
 import { EChart, ensureWorldMap, type EChartsOption } from '../components/charts/EChart';
+import { Skeleton } from '../components/ui/skeleton';
 
 // ─── Tipos (mismos datos que la página Lanzamiento original) ──────────────────
 interface MetricByCountry {
@@ -515,8 +516,54 @@ const LanzamientoV2: React.FC = () => {
 
         {/* Estados de carga / error */}
         {loading && !metrics ? (
-          <div style={{ ...card, padding: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, color: MUTED }}>
-            <RefreshCw size={18} className="animate-spin" /> Cargando métricas...
+          // Misma forma que el tablero: KPIs, gráfico por hora, mapa + países y la fila de abajo.
+          <div aria-busy="true" aria-label="Cargando">
+            <div style={{ display: 'flex', gap: 14, marginBottom: 20, flexWrap: 'wrap' }}>
+              {Array.from({ length: 6 }, (_, i) => {
+                const navy = i === 4;
+                const bar = navy ? 'bg-white/20' : undefined;
+                return (
+                  <div key={i} style={{ flex: 1, minWidth: 180, ...(navy ? { background: NAVY, borderRadius: 16 } : card), padding: '18px 20px' }}>
+                    <Skeleton className={`h-2.5 w-24 ${bar ?? ''}`} />
+                    <Skeleton className={`h-7 w-20 mt-3 ${bar ?? ''}`} />
+                    <Skeleton className={`h-3 w-32 mt-2.5 ${bar ?? ''}`} />
+                  </div>
+                );
+              })}
+            </div>
+            <div style={{ ...card, padding: '22px 24px', marginBottom: 20, borderRadius: 18 }}>
+              <Skeleton className="h-4 w-80 max-w-full" />
+              <Skeleton className="h-3 w-64 max-w-full mt-2" />
+              <Skeleton className="w-full mt-4 rounded-lg" style={{ height: 300 }} />
+            </div>
+            <div style={{ display: 'flex', gap: 20, marginBottom: 20, flexWrap: 'wrap' }}>
+              <div style={{ flex: '1.6 1 460px', ...card, borderRadius: 18, padding: '22px 24px' }}>
+                <Skeleton className="h-4 w-64 max-w-full" />
+                <Skeleton className="h-3 w-52 max-w-full mt-2" />
+                <Skeleton className="w-full mt-4 rounded-lg" style={{ height: 360 }} />
+              </div>
+              <div style={{ flex: '1 1 320px', ...card, borderRadius: 18, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <Skeleton className="h-4 w-56" />
+                {Array.from({ length: 6 }, (_, i) => (
+                  <div key={i}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <Skeleton className="h-3.5 w-28" />
+                      <Skeleton className="h-3.5 w-16" />
+                    </div>
+                    <Skeleton className="h-[7px] w-full mt-1.5" />
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+              {['1.2 1 320px', '1 1 240px', '1 1 240px'].map((flex, i) => (
+                <div key={i} style={{ flex, ...card, borderRadius: 18, padding: '20px 22px' }}>
+                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="h-3 w-52 max-w-full mt-2" />
+                  <Skeleton className="w-full mt-4 rounded-lg" style={{ height: 150 }} />
+                </div>
+              ))}
+            </div>
           </div>
         ) : error ? (
           <div style={{ ...card, padding: 40, textAlign: 'center' }}>
@@ -565,9 +612,7 @@ const LanzamientoV2: React.FC = () => {
                 {worldReady ? (
                   <EChart option={mapOption} style={{ height: 380 }} />
                 ) : (
-                  <div style={{ height: 380, display: 'flex', alignItems: 'center', justifyContent: 'center', color: MUTED, fontSize: 13 }}>
-                    Cargando mapa mundial…
-                  </div>
+                  <Skeleton className="w-full mt-4 rounded-lg" style={{ height: 364 }} aria-busy="true" aria-label="Cargando" />
                 )}
               </div>
               <div style={{ flex: '1 1 320px', ...card, borderRadius: 18, padding: '20px 22px' }}>
