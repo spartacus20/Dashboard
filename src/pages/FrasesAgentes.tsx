@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Bot, Check, ChevronLeft, History, Loader2, Pencil, RefreshCw, Search, Undo2 } from "lucide-react";
+import { AlertTriangle, Bot, Check, ChevronLeft, History, Loader2, Pencil, RefreshCw, Search, Undo2, X } from "lucide-react";
 import { useCallsContext } from "../context/CallsContext";
 import {
   AgentPhraseAgent,
@@ -150,12 +150,20 @@ function PhraseEditor({ field, saving, onSave }: {
 
 // ── Historial del agente ─────────────────────────────────────────────────────
 
-function ChangesHistory({ changes, loading, revertingId, onRevert }: {
+function HistoryModal({ agentTitle, changes, loading, revertingId, onRevert, onClose }: {
+  agentTitle: string;
   changes: AgentPhraseChange[];
   loading: boolean;
   revertingId: number | null;
   onRevert: (c: AgentPhraseChange) => void;
+  onClose: () => void;
 }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   // Solo se puede deshacer el último cambio de cada frase (el backend también lo exige).
   const latest = useMemo(() => {
     const seen = new Set<string>();
@@ -167,12 +175,21 @@ function ChangesHistory({ changes, loading, revertingId, onRevert }: {
   }, [changes]);
 
   return (
-    <div className="rounded-xl border border-gray-200 shadow-sm overflow-hidden bg-white">
-      <div className="bg-[#0a2a5a] px-5 py-3 flex items-center gap-2">
-        <History className="w-4 h-4 text-blue-200" />
-        <h3 className="text-white text-sm font-semibold">Historial de cambios</h3>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div role="dialog" aria-label="Historial de cambios" className="w-full max-w-5xl max-h-[85vh] flex flex-col rounded-xl bg-white shadow-xl overflow-hidden">
+      <div className="bg-[#0a2a5a] px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-2">
+          <History className="w-4 h-4 text-blue-200" />
+          <h3 className="text-white text-sm font-semibold">Historial de cambios · {agentTitle}</h3>
+        </div>
+        <button onClick={onClose} className="text-white/60 hover:text-white" aria-label="Cerrar">
+          <X className="w-4 h-4" />
+        </button>
       </div>
-      <div className="overflow-x-auto">
+      <div className="overflow-auto">
         <table className="w-full min-w-[720px] text-sm border-collapse">
           <thead>
             <tr className="bg-[#0d3060] text-white text-xs uppercase tracking-wider">
@@ -219,6 +236,7 @@ function ChangesHistory({ changes, loading, revertingId, onRevert }: {
           </tbody>
         </table>
       </div>
+      </div>
     </div>
   );
 }
@@ -243,6 +261,7 @@ export function FrasesAgentes() {
   const [changes, setChanges] = useState<AgentPhraseChange[]>([]);
   const [loadingChanges, setLoadingChanges] = useState(false);
   const [revertingId, setRevertingId] = useState<number | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
 
   const loadList = useCallback(async () => {
     if (!clientId) return;
@@ -294,6 +313,7 @@ export function FrasesAgentes() {
   };
 
   const backToList = () => {
+    setShowHistory(false);
     setSelected(null);
     setDetail(null);
     setDetailError(null);
@@ -357,6 +377,7 @@ export function FrasesAgentes() {
   }, [agents, search]);
 
   const title = (a: { name: string; code: string }) => a.code || a.name || "Sin nombre";
+  const closeHistory = useCallback(() => setShowHistory(false), []);
 
   // ── Encabezado común ───────────────────────────────────────────────────────
   const header = (
@@ -374,14 +395,25 @@ export function FrasesAgentes() {
           </p>
         </div>
       </div>
-      <button
-        onClick={() => (selected ? (loadDetail(selected), loadChanges(selected)) : loadList())}
-        disabled={selected ? loadingDetail : loadingList}
-        className={btnOutline}
-      >
-        {(selected ? loadingDetail : loadingList) ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-        Recargar
-      </button>
+      <div className="flex items-center gap-2">
+        {selected && (
+          <button onClick={() => { setShowHistory(true); loadChanges(selected); }} className={btnOutline}>
+            <History className="w-4 h-4" />
+            Historial
+            {changes.length > 0 && (
+              <span className="ml-0.5 rounded-full bg-gray-100 px-1.5 text-[11px] font-semibold text-gray-600">{changes.length}</span>
+            )}
+          </button>
+        )}
+        <button
+          onClick={() => (selected ? (loadDetail(selected), loadChanges(selected)) : loadList())}
+          disabled={selected ? loadingDetail : loadingList}
+          className={btnOutline}
+        >
+          {(selected ? loadingDetail : loadingList) ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+          Recargar
+        </button>
+      </div>
     </div>
   );
 
@@ -489,7 +521,7 @@ export function FrasesAgentes() {
 
       <p className="text-sm text-gray-500">
         Lo primero que dice el agente en la llamada. Al guardar, el cambio se aplica en el agente y vale desde la próxima
-        llamada; queda en el historial y se puede deshacer.
+        llamada; queda en el historial y desde ahí se puede deshacer.
       </p>
 
       {loadingDetail && !detail && (
@@ -515,8 +547,15 @@ export function FrasesAgentes() {
         </div>
       )}
 
-      {!detailError && (
-        <ChangesHistory changes={changes} loading={loadingChanges} revertingId={revertingId} onRevert={revert} />
+      {showHistory && (
+        <HistoryModal
+          agentTitle={title(info)}
+          changes={changes}
+          loading={loadingChanges}
+          revertingId={revertingId}
+          onRevert={revert}
+          onClose={closeHistory}
+        />
       )}
     </div>
   );
