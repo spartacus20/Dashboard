@@ -10,13 +10,15 @@ import {
   getClientIdFromSession,
 } from '../lib/supabase'
 import { fetchAccountStatus, AccountStatus } from '../services/api/accountStatus'
-import { PageSkeleton, Skeleton } from './ui/skeleton'
+import { Skeleton } from './ui/skeleton'
+import { SectionSkeleton } from './skeletons/SectionSkeleton'
+import { parseRoute } from '../lib/dashboardRoute'
 
 interface ProtectedRouteProps {
   children: React.ReactNode
 }
 
-// Mientras se valida la sesión: el esqueleto de la app (menú lateral + una sección cargando).
+// Mientras se valida la sesión: el esqueleto de la app (menú lateral + la sección de la URL cargando).
 const Cargando: React.FC = () => (
   <div className="min-h-screen bg-gray-50" aria-busy="true" aria-label="Cargando">
     <aside className="fixed top-0 left-0 hidden h-full w-64 flex-col gap-3 border-r border-[#0a2a5a] bg-[#05163b] p-4 md:flex">
@@ -33,7 +35,7 @@ const Cargando: React.FC = () => (
       ))}
     </aside>
     <div className="md:ml-64 p-4 md:p-8">
-      <PageSkeleton />
+      <SectionSkeleton page={parseRoute(window.location.pathname).page} />
     </div>
   </div>
 )

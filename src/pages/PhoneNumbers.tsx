@@ -12,6 +12,7 @@ import { getUserData } from '../lib/supabase';
 import { PHONES_PAGE_SIZE as PHONES_PER_PAGE, DEFAULT_TERMINATION_URIS } from '../lib/constants';
 import { toast } from 'sonner';
 import { Skeleton, SkeletonTableRows } from '../components/ui/skeleton';
+import { PhoneListSkeleton } from '../components/skeletons/sections/PhonesSectionSkeleton';
 
 // Tres tarjetas (Total / Efectivas / Fallidas) mientras cargan los conteos del número.
 function StatsSkeleton() {
@@ -1436,7 +1437,9 @@ export function PhoneNumbers({ onNavigate: _onNavigate }: PhoneNumbersProps) {
   const [callshiftPhones, setCallshiftPhones] = useState<CallshiftPhone[]>([]);
   const [callshiftToEdit, setCallshiftToEdit] = useState<CallshiftPhone | null>(null);
   const [callshiftToCall, setCallshiftToCall] = useState<CallshiftPhone | null>(null);
-  const [localLoading, setLocalLoading] = useState(false);
+  // Arranca cargando: la carga se dispara al montar (o al llegar el clientId); si arrancara en
+  // false se vería un instante "No se encontraron números".
+  const [localLoading, setLocalLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
 
   // Nombres de workspaces indexados por workspace_index
@@ -1815,30 +1818,7 @@ export function PhoneNumbers({ onNavigate: _onNavigate }: PhoneNumbersProps) {
         <div className="p-6 space-y-6">
           {/* Estado de carga: no mostrar nada hasta que carguen números y conteos */}
           {loadingAll && (
-            <div className="space-y-6" aria-busy="true" aria-label="Cargando">
-              <div className="flex items-center justify-between pb-1">
-                <Skeleton className="h-4 w-28" />
-                <Skeleton className="h-4 w-24" />
-              </div>
-              {Array.from({ length: 5 }, (_, i) => (
-                <div key={i} className="bg-white rounded-xl border border-slate-200 shadow-sm">
-                  <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <Skeleton className="h-10 w-10 rounded-full shrink-0" />
-                      <div className="flex-1 space-y-2">
-                        <Skeleton className="h-4 w-40" />
-                        <Skeleton className="h-3 w-56 max-w-full" />
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Skeleton className="h-7 w-20 rounded-lg" />
-                      <Skeleton className="h-7 w-20 rounded-lg" />
-                      <Skeleton className="h-7 w-24 rounded-lg" />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <PhoneListSkeleton />
           )}
           
           {/* No se encontraron resultados */}

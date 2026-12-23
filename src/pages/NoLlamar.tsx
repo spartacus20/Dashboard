@@ -413,7 +413,12 @@ const NoLlamar: React.FC = () => {
                 <PhoneOff className="h-4 w-4 text-orange-500" />
               </CardHeader>
               <CardContent>
-                {hourly ? (
+                {loading ? (
+                  <>
+                    <div className="text-2xl font-bold"><Skeleton className="h-8 w-24" /></div>
+                    <p className="text-xs text-muted-foreground"><Skeleton className="mt-1 h-3 w-28" /></p>
+                  </>
+                ) : hourly ? (
                   <>
                     <div className="text-2xl font-bold text-orange-500">
                       {hourly.value} <span className="text-sm font-normal text-muted-foreground">reg/h</span>

@@ -54,7 +54,8 @@ import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { AgendaModal } from "../components/AgendaModal";
 import { AgendaCalendar, AgendaCalendarSkeleton } from "../components/AgendaCalendar";
-import { Skeleton, SkeletonText } from "../components/ui/skeleton";
+import { Skeleton } from "../components/ui/skeleton";
+import { AgendaAverageSkeleton, AgendaListSkeleton } from "../components/skeletons/sections/AgendasSectionSkeleton";
 import { AgendaLimitsManager } from "../components/AgendaLimitsManager";
 import { exportAgendasToCSV, generateCSVFilename } from "../lib/csvExport";
 
@@ -66,7 +67,8 @@ export function Agendas({ onNavigate }: AgendasProps) {
   const { clientId } = useCallsContext();
   const [agendas, setAgendas] = useState<Agenda[]>([]);
   const [filteredAgendas, setFilteredAgendas] = useState<Agenda[]>([]);
-  const [loading, setLoading] = useState(false);
+  // Arranca cargando: la carga se dispara al montar; si arrancara en false se vería un instante "No hay agendas".
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState("all");
@@ -159,6 +161,7 @@ export function Agendas({ onNavigate }: AgendasProps) {
   const loadAgendas = async () => {
     if (!clientId) {
       setError("Client ID no disponible");
+      setLoading(false);
       return;
     }
 
@@ -998,20 +1001,33 @@ export function Agendas({ onNavigate }: AgendasProps) {
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-500 to-indigo-600">
-                  {averageStats != null
-                    ? (averageStats.total_agendas_in_range ??
-                      averageStats.total_agendas)
-                    : agendas.length}
-                </div>
-                <div className="text-xs text-slate-500">
-                  {(averageStats != null
-                    ? (averageStats.total_agendas_in_range ??
-                      averageStats.total_agendas)
-                    : agendas.length) === 1
-                    ? "agenda"
-                    : "agendas"}
-                </div>
+                {loading || loadingAverage ? (
+                  <>
+                    <div className="text-3xl font-bold">
+                      <Skeleton className="inline-block h-8 w-12 align-middle" />
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      <Skeleton className="inline-block h-3 w-12 align-middle" />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                  <div className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-500 to-indigo-600">
+                    {averageStats != null
+                      ? (averageStats.total_agendas_in_range ??
+                        averageStats.total_agendas)
+                      : agendas.length}
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    {(averageStats != null
+                      ? (averageStats.total_agendas_in_range ??
+                        averageStats.total_agendas)
+                      : agendas.length) === 1
+                      ? "agenda"
+                      : "agendas"}
+                  </div>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -1317,13 +1333,7 @@ export function Agendas({ onNavigate }: AgendasProps) {
                 </div>
 
                 {loadingAverage && (
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center" aria-busy="true" aria-label="Cargando">
-                    <div className="space-y-2 flex flex-col items-center md:items-start">
-                      <Skeleton className="h-9 w-20" />
-                      <Skeleton className="h-4 w-44" />
-                    </div>
-                    <Skeleton className="md:col-span-2 h-[180px] w-full rounded-lg" />
-                  </div>
+                  <AgendaAverageSkeleton />
                 )}
                 {!loadingAverage && averageStats !== null && (
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
@@ -1395,7 +1405,7 @@ export function Agendas({ onNavigate }: AgendasProps) {
             {/* Toggle de modo de vista */}
             <div className="flex items-center justify-between mb-4">
               <p className="text-sm text-slate-500">
-                {filteredAgendas.length} agenda{filteredAgendas.length !== 1 ? "s" : ""} encontrada{filteredAgendas.length !== 1 ? "s" : ""}
+                {loading ? <Skeleton className="inline-block h-3.5 w-36 align-middle" /> : <>{filteredAgendas.length} agenda{filteredAgendas.length !== 1 ? "s" : ""} encontrada{filteredAgendas.length !== 1 ? "s" : ""}</>}
               </p>
               <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1">
                 <button
@@ -1941,29 +1951,7 @@ export function Agendas({ onNavigate }: AgendasProps) {
               </div>
             )}
             {loading && listViewMode === "list" && (
-              <div className="space-y-4" aria-busy="true" aria-label="Cargando">
-                {Array.from({ length: 4 }, (_, i) => (
-                  <div key={i} className="bg-white border border-slate-200 shadow-xl shadow-slate-200/50 rounded-[16px] overflow-hidden">
-                    <div className="p-6">
-                      <div className="flex items-start justify-between gap-4 mb-4">
-                        <div className="flex items-start gap-4">
-                          <Skeleton className="h-12 w-12 rounded-xl" />
-                          <div className="space-y-2.5">
-                            <Skeleton className="h-6 w-48" />
-                            <Skeleton className="h-4 w-64 max-w-full" />
-                          </div>
-                        </div>
-                        <Skeleton className="h-10 w-10 rounded-lg" />
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-2">
-                        <SkeletonText lines={3} />
-                        <SkeletonText lines={3} />
-                        <SkeletonText lines={3} />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <AgendaListSkeleton />
             )}
 
             {/* Error state */}

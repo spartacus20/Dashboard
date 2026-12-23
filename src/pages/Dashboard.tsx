@@ -83,24 +83,10 @@ import { useCallsContext } from "../context/CallsContext";
 import { NO_CAMPAIGN, useCallCampaigns } from "../hooks/useCallCampaigns";
 import { CampaignFilter } from "../components/CampaignFilter";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Skeleton, SkeletonChart, SkeletonStatCards } from "../components/ui/skeleton";
+import { Skeleton } from "../components/ui/skeleton";
+import { DashboardBodySkeleton } from "../components/skeletons/sections/DashboardSectionSkeleton";
 
 // Helpers de zona horaria (Europa/Madrid)
-// Componente para mostrar esqueletos de carga
-const DashboardSkeleton = () => {
-  return (
-    <div aria-busy="true" aria-label="Cargando">
-      {/* Las dos filas de tarjetas de métricas */}
-      <SkeletonStatCards count={4} className="mb-4 md:grid-cols-2" />
-      <SkeletonStatCards count={4} className="mb-8 md:grid-cols-2" />
-
-      {/* Gráficos a ancho completo */}
-      <SkeletonChart height={300} className="mb-8" />
-      <SkeletonChart height={300} className="mb-8" />
-    </div>
-  );
-};
-
 // Función para traducir razones de desconexión
 // Función para traducir tipos de vivienda
 // Función para traducir interés
@@ -1988,7 +1974,7 @@ export function Dashboard({
 
       {/* Solo mostramos el skeleton si está cargando Y no hay datos previos */}
       {loading && !dashboardData ? (
-        <DashboardSkeleton />
+        <DashboardBodySkeleton />
       ) : error ? (
         <div className="p-8 bg-red-50 rounded-xl border border-red-200">
           <p className="text-red-700">{error}</p>

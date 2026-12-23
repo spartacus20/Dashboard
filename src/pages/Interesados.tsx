@@ -33,6 +33,7 @@ import {
   DialogTitle,
 } from '../components/ui/dialog';
 import { Skeleton } from '../components/ui/skeleton';
+import { InteresadosListSkeleton } from '../components/skeletons/sections/InteresadosSectionSkeleton';
 import { useCallsContext } from '../context/CallsContext';
 import { listInteresadosCalls, getInteresadosMotivos, type InteresadosCualificacion } from '../services/api/calls';
 import { getAudioUrl } from '../api';
@@ -266,7 +267,8 @@ export function Interesados({ onNavigate: _onNavigate }: InteresadosProps) {
   }, []);
 
   const [llamadas, setLlamadas] = useState<Llamada[]>([]);
-  const [loading, setLoading] = useState(false);
+  // Arranca cargando: la carga se dispara al montar; si arrancara en false se vería un instante el estado vacío.
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [datePreset, setDatePreset] = useState<DatePreset>('today');
@@ -978,38 +980,7 @@ export function Interesados({ onNavigate: _onNavigate }: InteresadosProps) {
 
           {/* Loading */}
           {loading ? (
-            <div className="space-y-4" aria-busy="true" aria-label="Cargando">
-              {Array.from({ length: 4 }, (_, i) => (
-                <div key={i} className="bg-white border border-slate-200 shadow-md shadow-slate-100/60 rounded-2xl p-5">
-                  <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
-                    <div className="flex items-start gap-4">
-                      <Skeleton className="h-11 w-11 shrink-0 rounded-xl" />
-                      <div className="space-y-2 pt-1">
-                        <Skeleton className="h-5 w-44" />
-                        <Skeleton className="h-3.5 w-64" />
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Skeleton className="h-6 w-24 rounded-full" />
-                      <Skeleton className="h-6 w-14 rounded-full" />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="space-y-2">
-                      <Skeleton className="h-3.5 w-36" />
-                      <Skeleton className="h-3 w-28" />
-                    </div>
-                    <div className="md:col-span-2 space-y-3">
-                      <Skeleton className="h-20 w-full rounded-xl" />
-                      <Skeleton className="h-8 w-44 rounded-lg" />
-                    </div>
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-slate-100">
-                    <Skeleton className="h-3 w-56" />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <InteresadosListSkeleton />
           ) : listIsEmpty ? (
             <div className="text-center py-20 text-slate-500">
               <Phone className="w-14 h-14 mx-auto mb-3 text-slate-300" />

@@ -12,8 +12,8 @@ import {
 } from '../services/api/callshift';
 import { useCredits } from '../hooks/useCredits';
 import { useBatchWorkspaces } from '../hooks/useBatchWorkspaces';
-import { CampaignCardsSkeleton, CampaignHistory } from './campaign/CampaignHistory';
-import { Skeleton } from '../components/ui/skeleton';
+import { CampaignHistory } from './campaign/CampaignHistory';
+import { CampaignPanelSkeleton } from '../components/skeletons/sections/CampaignSectionSkeleton';
 import { NewCampaignPicker } from './campaign/NewCampaignPicker';
 import { CallshiftNewCampaignModal } from './campaign/CallshiftNewCampaignModal';
 import { CreateBatchCampaignModal } from './campaign/CreateBatchCampaignModal';
@@ -233,22 +233,7 @@ export function Campaign({ onNavigate: _onNavigate }: CampaignProps) {
 
       {(!clientId || !configured) && !callshiftChecked ? (
         // Misma forma que el historial de campañas (encabezado, filtros y tarjetas).
-        <div className="bg-white rounded-xl shadow-lg border border-slate-200">
-          <div className="p-6 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-slate-50 to-blue-50">
-            <Skeleton className="h-6 w-28" />
-            <div className="flex gap-2">
-              <Skeleton className="h-9 w-64 rounded-lg" />
-              <Skeleton className="h-9 w-10 rounded-lg" />
-              <Skeleton className="h-9 w-36 rounded-lg" />
-            </div>
-          </div>
-          <div className="px-6 py-3 border-b border-slate-200 flex flex-wrap items-center gap-2">
-            <Skeleton className="h-9 w-40 rounded-lg" />
-            <Skeleton className="h-9 w-40 rounded-lg" />
-            <Skeleton className="h-9 w-36 rounded-lg" />
-          </div>
-          <div className="p-6"><CampaignCardsSkeleton /></div>
-        </div>
+        <CampaignPanelSkeleton />
       ) : !clientId || !configured ? (
         <div className="bg-white rounded-xl shadow-lg border border-slate-200 p-10 text-center text-slate-500">
           Tu cuenta todavía no tiene las campañas configuradas. Contactá a soporte.

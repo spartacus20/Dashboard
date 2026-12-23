@@ -313,7 +313,8 @@ export function Agentes({ onNavigate: _onNavigate }: AgentesProps) {
 
   // list
   const [agents, setAgents]           = useState<RetellAgent[]>([]);
-  const [loadingList, setLoadingList] = useState(false);
+  // Arranca cargando: la carga se dispara al montar; si arrancara en false se vería un instante el estado vacío.
+  const [loadingList, setLoadingList] = useState(true);
   const [listError, setListError]     = useState<string | null>(null);
   const [search, setSearch]           = useState('');
 
@@ -395,7 +396,7 @@ export function Agentes({ onNavigate: _onNavigate }: AgentesProps) {
 
   // ── list ────────────────────────────────────────────────────────────────────
   const loadList = useCallback(async (idx: number) => {
-    if (!clientId) { setListError('No hay cliente disponible.'); return; }
+    if (!clientId) { setListError('No hay cliente disponible.'); setLoadingList(false); return; }
     setLoadingList(true); setListError(null); setAgents([]); setSelectedAgent(null); setLlm(null);
     try { setAgents(await fetchAgentsList(clientId, idx)); }
     catch (e) { setListError(e instanceof Error ? e.message : 'Error al cargar agentes'); }
