@@ -19,6 +19,7 @@ export interface AgentPhraseField {
   last_changed_by: string | null;
 }
 
+/** Un agente de la lista (sin las frases: se leen al abrirlo). */
 export interface AgentPhraseAgent {
   provider: PhraseProvider;
   agent_id: string;
@@ -30,9 +31,25 @@ export interface AgentPhraseAgent {
   cartera: string;
   product: string;
   kind: string;
-  fields: AgentPhraseField[];
-  error: string | null;
+  /** Qué frases se pueden cambiar en este tipo de agente. */
+  editable: string[];
+  last_changed_at: string | null;
+  last_changed_by: string | null;
+}
+
+/** Un agente abierto, con sus frases leídas en vivo del proveedor. */
+export interface AgentPhraseDetail {
+  provider: PhraseProvider;
+  agent_id: string;
+  name: string;
+  code: string;
+  label: string;
+  country: string;
+  cartera: string;
+  product: string;
+  kind: string;
   warning: string | null;
+  fields: AgentPhraseField[];
 }
 
 export interface AgentPhraseChange {
@@ -76,20 +93,35 @@ async function parse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const d = data as { error?: string; code?: string; current?: string };
     const message = res.status === 404 && !d.code
-      ? 'El servidor todavía no tiene las frases de los agentes. Falta desplegar el backend.'
+      ? 'El servidor todavía no tiene esta sección. Falta desplegar el backend.'
       : d.error || `Error ${res.status}`;
     throw new AgentPhraseError(message, d.code, res.status, d.current);
   }
   return data as T;
 }
 
-export async function fetchAgentPhrases(clientId: string): Promise<{ agents: AgentPhraseAgent[]; storage: boolean }> {
+const agentPath = (clientId: string, agent: { provider: PhraseProvider; agent_id: string }) =>
+  `${base(clientId)}/${agent.provider}/${encodeURIComponent(agent.agent_id)}`;
+
+export async function fetchAgentPhrases(clientId: string): Promise<{ agents: AgentPhraseAgent[]; curated: boolean }> {
   const res = await authedFetch(base(clientId), { cache: 'no-store' });
   return parse(res);
 }
 
-export async function fetchAgentPhraseChanges(clientId: string): Promise<AgentPhraseChange[]> {
-  const res = await authedFetch(`${base(clientId)}/changes`, { cache: 'no-store' });
+export async function fetchAgentPhrase(
+  clientId: string,
+  agent: { provider: PhraseProvider; agent_id: string },
+): Promise<AgentPhraseDetail> {
+  const res = await authedFetch(agentPath(clientId, agent), { cache: 'no-store' });
+  return parse(res);
+}
+
+export async function fetchAgentPhraseChanges(
+  clientId: string,
+  agent?: { provider: PhraseProvider; agent_id: string },
+): Promise<AgentPhraseChange[]> {
+  const q = agent ? `?provider=${agent.provider}&agent_id=${encodeURIComponent(agent.agent_id)}` : '';
+  const res = await authedFetch(`${base(clientId)}/changes${q}`, { cache: 'no-store' });
   return (await parse<{ changes: AgentPhraseChange[] }>(res)).changes;
 }
 
@@ -98,7 +130,7 @@ export async function applyAgentPhrase(
   agent: { provider: PhraseProvider; agent_id: string },
   body: { field: PhraseField; expected: string; value: string },
 ): Promise<ApplyPhraseResult> {
-  const res = await authedFetch(`${base(clientId)}/${agent.provider}/${encodeURIComponent(agent.agent_id)}`, {
+  const res = await authedFetch(agentPath(clientId, agent), {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
