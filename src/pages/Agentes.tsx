@@ -21,6 +21,7 @@ import {
 } from '../services/api/agents';
 import { StageSettingsCard } from '../components/agents/StageSettingsCard';
 import { CreateAgentModal } from '../components/agents/CreateAgentModal';
+import { Skeleton, SkeletonList, SkeletonTableRows, SkeletonText } from '../components/ui/skeleton';
 
 interface AgentesProps {
   onNavigate: (page: string) => void;
@@ -1021,7 +1022,7 @@ export function Agentes({ onNavigate: _onNavigate }: AgentesProps) {
           <div className="rounded-xl border border-gray-200 shadow-sm overflow-hidden">
             <div className="bg-[#0a2a5a] px-5 py-3 flex items-center justify-between">
               <span className="text-white text-sm font-semibold">
-                {loadingList ? 'Cargando…' : `${agents.length} agente${agents.length !== 1 ? 's' : ''}`}
+                {loadingList ? <Skeleton className="inline-block h-4 w-20 align-middle bg-white/20" /> : `${agents.length} agente${agents.length !== 1 ? 's' : ''}`}
               </span>
               <div className="flex items-center gap-2 bg-white/10 border border-white/20 rounded-lg px-3 py-1.5">
                 <Search className="w-3.5 h-3.5 text-white/60 shrink-0" />
@@ -1041,9 +1042,7 @@ export function Agentes({ onNavigate: _onNavigate }: AgentesProps) {
               </thead>
               <tbody>
                 {loadingList ? (
-                  <tr><td colSpan={4} className="py-16 text-center text-gray-400">
-                    <div className="flex items-center justify-center gap-2"><Loader2 className="w-5 h-5 animate-spin" /><span className="text-sm">Cargando agentes…</span></div>
-                  </td></tr>
+                  <SkeletonTableRows rows={6} cols={4} />
                 ) : filtered.length === 0 ? (
                   <tr><td colSpan={4} className="py-16 text-center text-gray-400">
                     <Bot className="w-8 h-8 mx-auto mb-2 opacity-30" />
@@ -1155,8 +1154,17 @@ export function Agentes({ onNavigate: _onNavigate }: AgentesProps) {
 
 
       {loadingLLM && (
-        <div className="flex items-center justify-center py-16 text-gray-400">
-          <Loader2 className="w-5 h-5 animate-spin mr-2" /><span className="text-sm">Cargando configuración…</span>
+        <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)] items-start" aria-busy="true">
+          <div className="rounded-xl border border-gray-200 bg-white shadow-sm p-4">
+            <SkeletonList rows={5} />
+          </div>
+          <div className="space-y-5">
+            <div className="rounded-xl border border-gray-200 bg-white shadow-sm p-5"><SkeletonText lines={2} /></div>
+            <div className="rounded-xl border border-gray-200 bg-white shadow-sm p-5 space-y-4">
+              <Skeleton className="h-4 w-1/4" />
+              <SkeletonText lines={8} />
+            </div>
+          </div>
         </div>
       )}
       {llmError && !loadingLLM && (

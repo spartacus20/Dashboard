@@ -13,7 +13,7 @@ import {
   listBillingProducts,
 } from "../services/api/billing";
 import { Button } from "../components/ui/button";
-import { Skeleton } from "../components/ui/skeleton";
+import { Skeleton, SkeletonTableRows } from "../components/ui/skeleton";
 
 const ACTIVE_STATUSES = ["active", "trialing", "past_due"];
 
@@ -176,9 +176,15 @@ export function Planes() {
         </div>
         <div className="px-6 py-6">
           {loading ? (
-            <div className="space-y-3">
-              <Skeleton className="h-6 w-48" />
-              <Skeleton className="h-4 w-64" />
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4" aria-busy="true" aria-label="Cargando">
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-5 w-40" />
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                </div>
+                <Skeleton className="h-4 w-64" />
+              </div>
+              <Skeleton className="h-10 w-52 shrink-0" />
             </div>
           ) : subscription && hasActiveSubscription ? (
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -227,9 +233,19 @@ export function Planes() {
         </div>
         <div className="px-6 py-6">
           {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              <Skeleton className="h-40" />
-              <Skeleton className="h-40" />
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" aria-busy="true" aria-label="Cargando">
+              {Array.from({ length: 3 }, (_, i) => (
+                <div key={i} className="rounded-lg border border-slate-200 p-5 flex flex-col">
+                  <Skeleton className="h-5 w-32" />
+                  <Skeleton className="h-3.5 w-48 mt-2" />
+                  <div className="mt-4 space-y-2 flex-1">
+                    <Skeleton className="h-7 w-24" />
+                    <Skeleton className="h-3.5 w-40" />
+                    <Skeleton className="h-3.5 w-36" />
+                  </div>
+                  <Skeleton className="h-10 w-full mt-5" />
+                </div>
+              ))}
             </div>
           ) : products.length === 0 ? (
             <p className="text-sm text-slate-600">
@@ -322,12 +338,7 @@ export function Planes() {
           </p>
         </div>
         <div className="px-6 py-6">
-          {loading ? (
-            <div className="space-y-3">
-              <Skeleton className="h-10" />
-              <Skeleton className="h-10" />
-            </div>
-          ) : invoices.length === 0 ? (
+          {!loading && invoices.length === 0 ? (
             <div className="flex flex-col items-center py-8 text-center">
               <Receipt className="w-8 h-8 text-slate-300 mb-2" />
               <p className="text-sm text-slate-600">Todavía no tienes facturas.</p>
@@ -344,8 +355,10 @@ export function Planes() {
                     <th className="pb-3 font-semibold text-right">Factura</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {invoices.map((invoice) => {
+                <tbody className="divide-y divide-slate-100" aria-busy={loading}>
+                  {loading ? (
+                    <SkeletonTableRows rows={3} cols={5} cellClassName="py-3 pr-4" rowClassName="bg-white" />
+                  ) : invoices.map((invoice) => {
                     const pdfUrl = invoice.invoice_pdf || invoice.hosted_invoice_url;
                     return (
                       <tr key={invoice.stripe_invoice_id}>

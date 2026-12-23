@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
+import { Skeleton, SkeletonTableRows } from '../components/ui/skeleton';
 import {
   Select,
   SelectContent,
@@ -384,7 +385,7 @@ const NoLlamar: React.FC = () => {
                 <AlertCircle className="h-4 w-4 text-blue-600" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{totalRecords.toLocaleString()}</div>
+                <div className="text-2xl font-bold">{loading ? <Skeleton className="h-8 w-20" /> : totalRecords.toLocaleString()}</div>
                 <p className="text-xs text-muted-foreground">
                   {periodLabels[timePeriod] ?? timePeriod}
                 </p>
@@ -621,11 +622,22 @@ const NoLlamar: React.FC = () => {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="flex justify-center items-center py-12">
-              <div className="flex items-center space-x-2">
-                <RefreshCw className="animate-spin h-5 w-5 text-blue-600" />
-                <span className="text-gray-600">Cargando registros...</span>
-              </div>
+            <div className="overflow-x-auto" aria-busy="true" aria-label="Cargando">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left p-3 font-medium text-gray-600">ID</th>
+                    <th className="text-left p-3 font-medium text-gray-600">Teléfono</th>
+                    <th className="text-left p-3 font-medium text-gray-600">Nombre</th>
+                    <th className="text-left p-3 font-medium text-gray-600">Campaña</th>
+                    <th className="text-left p-3 font-medium text-gray-600">Región</th>
+                    <th className="text-left p-3 font-medium text-gray-600">Fecha Creación</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <SkeletonTableRows rows={8} cols={6} cellClassName="p-3" rowClassName="bg-white" />
+                </tbody>
+              </table>
             </div>
           ) : error ? (
             <div className="text-center py-12">

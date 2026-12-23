@@ -4,6 +4,7 @@ import {
   RefreshCw, RotateCcw, Search, Trash2, X, XCircle,
 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
+import { Skeleton } from '../../components/ui/skeleton';
 import { deleteBatchCall, fetchBatchCalls } from '../../api';
 import {
   CallshiftCampaign, deleteCallshiftCampaign, fetchCallshiftCampaigns, setCallshiftCampaignActive,
@@ -27,6 +28,38 @@ import {
 // Historial único de campañas: CallShift, campañas programadas y lotes de Retell en
 // una sola lista, con los mismos filtros. Cada campaña conserva las acciones que
 // tenía en su lista original (pausar, reanudar, reintentar, cancelar, borrar).
+
+/** Tarjetas de campaña de mentira mientras carga la lista (misma forma que las reales). */
+export function CampaignCardsSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="grid gap-3" aria-busy="true" aria-label="Cargando">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="rounded-xl border border-slate-200 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex items-center gap-2">
+                <Skeleton className={`h-4 ${i % 2 ? 'w-40' : 'w-56'}`} />
+                <Skeleton className="h-5 w-16 rounded-full" />
+                <Skeleton className="h-5 w-20 rounded-full" />
+              </div>
+              <Skeleton className="h-3 w-64 max-w-full" />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Skeleton className="h-7 w-20 rounded-lg" />
+              <Skeleton className="h-7 w-16 rounded-lg" />
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-2 flex-1 min-w-[140px] rounded-full" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 const REFRESH_MS = 30_000;
 const NO_CREDITS_HINT = 'Sin créditos: contactá a soporte para recargar.';
@@ -408,7 +441,8 @@ export function CampaignHistory({
           </button>
         )}
         <span className="ml-auto text-xs text-slate-500">
-          {visible.length === rows.length ? `${rows.length} campañas` : `${visible.length} de ${rows.length} campañas`}
+          {loading && rows.length === 0 ? <Skeleton className="inline-block h-3 w-20 align-middle" />
+            : visible.length === rows.length ? `${rows.length} campañas` : `${visible.length} de ${rows.length} campañas`}
         </span>
       </div>
 
@@ -429,9 +463,7 @@ export function CampaignHistory({
 
       <div className="p-6">
         {loading && rows.length === 0 ? (
-          <div className="flex items-center justify-center py-12 text-slate-500 gap-2">
-            <Loader2 className="w-5 h-5 animate-spin" /> Cargando campañas...
-          </div>
+          <CampaignCardsSkeleton />
         ) : visible.length === 0 ? (
           <div className="py-12 text-center text-slate-500">
             {rows.length === 0 ? 'Todavía no hay campañas.' : 'Ninguna campaña coincide con los filtros.'}

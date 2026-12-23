@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, Receipt } from "lucide-react";
 import { formatCredits, formatEurCents } from "../../lib/creditPackages";
 import { CreditInvoice, CreditInvoiceStatus } from "../../services/api/credits";
 import { Button } from "../ui/button";
+import { SkeletonTableRows } from "../ui/skeleton";
 
 // Vista inicial: las 5 últimas; "Ver todas" despliega el historial paginado de 10 en 10.
 const PREVIEW_SIZE = 5;
@@ -57,9 +58,7 @@ export function InvoicesHistory({ invoices, loading }: { invoices: CreditInvoice
         <Receipt className="w-5 h-5 text-orange-500" />
         <h3 className="text-lg font-semibold text-slate-900">Historial de facturas</h3>
       </div>
-      {loading ? (
-        <p className="px-6 py-8 text-sm text-slate-500">Cargando…</p>
-      ) : invoices.length === 0 ? (
+      {!loading && invoices.length === 0 ? (
         <p className="px-6 py-8 text-sm text-slate-500">Todavía no has comprado créditos.</p>
       ) : (
         <>
@@ -77,8 +76,10 @@ export function InvoicesHistory({ invoices, loading }: { invoices: CreditInvoice
                   <th className="px-6 py-3 font-medium">Factura</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {visible.map((inv) => {
+              <tbody className="divide-y divide-slate-100" aria-busy={loading}>
+                {loading ? (
+                  <SkeletonTableRows rows={PREVIEW_SIZE} cols={8} cellClassName="px-4 py-3.5" rowClassName="bg-white" />
+                ) : visible.map((inv) => {
                   const st = STATUS[inv.status];
                   return (
                     <tr key={inv.id}>

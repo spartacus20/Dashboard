@@ -7,6 +7,7 @@ import {
   CardTitle,
 } from "../ui/card";
 import { Chart } from "../ui/chart";
+import { Skeleton } from "../ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -127,8 +128,17 @@ export function DashboardCharts(props: DashboardChartsProps) {
           </CardHeader>
           <CardContent>
             {launchRegionLoading ? (
-              <div className="py-4 text-sm text-slate-500">
-                Cargando métricas de lanzamiento por región...
+              <div className="grid gap-4 md:grid-cols-3" aria-busy="true" aria-label="Cargando">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="bg-slate-50 rounded-lg border border-slate-200 p-4 flex flex-col items-center gap-2"
+                  >
+                    <Skeleton className="h-3.5 w-16" />
+                    <Skeleton className="h-7 w-20" />
+                    <Skeleton className="h-3 w-40" />
+                  </div>
+                ))}
               </div>
             ) : launchRegionError ? (
               <div className="py-4 text-sm text-red-600">
@@ -431,7 +441,9 @@ export function DashboardCharts(props: DashboardChartsProps) {
             </CardHeader>
             <CardContent className="p-0 md:p-6">
               {asistenciaLoading ? (
-                <div className="py-4 text-sm text-slate-500">Cargando...</div>
+                <div className="h-[300px] bg-white rounded-xl p-4 md:p-6" aria-busy="true" aria-label="Cargando">
+                  <Skeleton className="h-full w-full rounded-lg" />
+                </div>
               ) : (
                 <div className="h-[300px] bg-white rounded-xl p-4 md:p-6">
                   <Chart

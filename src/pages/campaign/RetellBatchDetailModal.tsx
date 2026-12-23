@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Megaphone, X } from 'lucide-react';
 import { fetchAgentIdForBatch } from '../../api';
 import { formatScheduledDate } from '../../lib/formatScheduled';
+import { Skeleton } from '../../components/ui/skeleton';
 import { STATUS_META, UnifiedStatus, type RetellBatchWithWorkspace } from './unifiedCampaigns';
 
 // Detalle de un lote nativo de Retell (antes vivía dentro de Campaign.tsx).
@@ -102,7 +103,10 @@ export function RetellBatchDetailModal({
         <div className="border-t border-slate-100 px-6 py-4 bg-slate-50/60">
           <p className="text-xs font-semibold text-slate-400 uppercase mb-1">Agente</p>
           {agent === undefined ? (
-            <p className="text-sm text-slate-400 italic">Cargando…</p>
+            <div className="space-y-1.5" aria-busy="true" aria-label="Cargando">
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-3 w-64 max-w-full" />
+            </div>
           ) : agent.agent_id ? (
             <div>
               {agent.agent_name && <p className="text-sm font-semibold text-slate-700 mb-0.5">{agent.agent_name}</p>}

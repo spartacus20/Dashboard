@@ -32,6 +32,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
+import { Skeleton } from '../components/ui/skeleton';
 import { useCallsContext } from '../context/CallsContext';
 import { listInteresadosCalls, getInteresadosMotivos, type InteresadosCualificacion } from '../services/api/calls';
 import { getAudioUrl } from '../api';
@@ -698,22 +699,22 @@ export function Interesados({ onNavigate: _onNavigate }: InteresadosProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
         <div className="bg-white rounded-2xl border-l-4 border-l-blue-500 border border-slate-200 shadow-sm p-5">
           <p className="text-sm font-semibold text-slate-600 mb-2">Agendas</p>
-          <p className="text-2xl font-bold text-blue-600">{loading ? '—' : totalConAgenda.toLocaleString()}</p>
+          {loading ? <Skeleton className="h-8 w-16" /> : <p className="text-2xl font-bold text-blue-600">{totalConAgenda.toLocaleString()}</p>}
           <p className="text-sm text-slate-400 mt-1">Solicitud expresa del contacto</p>
         </div>
         <div className="bg-white rounded-2xl border-l-4 border-l-emerald-500 border border-slate-200 shadow-sm p-5">
           <p className="text-sm font-semibold text-slate-600 mb-2">Cualificados</p>
-          <p className="text-2xl font-bold text-emerald-600">{loading ? '—' : totalCualificados.toLocaleString()}</p>
+          {loading ? <Skeleton className="h-8 w-16" /> : <p className="text-2xl font-bold text-emerald-600">{totalCualificados.toLocaleString()}</p>}
           <p className="text-sm text-slate-400 mt-1">Listos para agendar</p>
         </div>
         <div className="bg-white rounded-2xl border-l-4 border-l-orange-500 border border-slate-200 shadow-sm p-5">
           <p className="text-sm font-semibold text-slate-600 mb-2">No cualificados</p>
-          <p className="text-2xl font-bold text-orange-500">{loading ? '—' : totalNoCualificados.toLocaleString()}</p>
+          {loading ? <Skeleton className="h-8 w-16" /> : <p className="text-2xl font-bold text-orange-500">{totalNoCualificados.toLocaleString()}</p>}
           <p className="text-sm text-slate-400 mt-1">Con motivo de descarte</p>
         </div>
         <div className="bg-white rounded-2xl border-l-4 border-l-slate-400 border border-slate-200 shadow-sm p-5">
           <p className="text-sm font-semibold text-slate-600 mb-2">No llamar</p>
-          <p className="text-2xl font-bold text-slate-500">{loading ? '—' : totalNoLlamar.toLocaleString()}</p>
+          {loading ? <Skeleton className="h-8 w-16" /> : <p className="text-2xl font-bold text-slate-500">{totalNoLlamar.toLocaleString()}</p>}
           <p className="text-sm text-slate-400 mt-1">Clientes que no quieren recibir llamadas</p>
         </div>
       </div>
@@ -977,8 +978,37 @@ export function Interesados({ onNavigate: _onNavigate }: InteresadosProps) {
 
           {/* Loading */}
           {loading ? (
-            <div className="flex justify-center items-center py-20">
-              <RefreshCw className="animate-spin h-8 w-8 text-blue-500" />
+            <div className="space-y-4" aria-busy="true" aria-label="Cargando">
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className="bg-white border border-slate-200 shadow-md shadow-slate-100/60 rounded-2xl p-5">
+                  <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
+                    <div className="flex items-start gap-4">
+                      <Skeleton className="h-11 w-11 shrink-0 rounded-xl" />
+                      <div className="space-y-2 pt-1">
+                        <Skeleton className="h-5 w-44" />
+                        <Skeleton className="h-3.5 w-64" />
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Skeleton className="h-6 w-24 rounded-full" />
+                      <Skeleton className="h-6 w-14 rounded-full" />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="space-y-2">
+                      <Skeleton className="h-3.5 w-36" />
+                      <Skeleton className="h-3 w-28" />
+                    </div>
+                    <div className="md:col-span-2 space-y-3">
+                      <Skeleton className="h-20 w-full rounded-xl" />
+                      <Skeleton className="h-8 w-44 rounded-lg" />
+                    </div>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-slate-100">
+                    <Skeleton className="h-3 w-56" />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : listIsEmpty ? (
             <div className="text-center py-20 text-slate-500">

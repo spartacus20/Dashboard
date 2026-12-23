@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Agenda, CallsByPhoneResponse } from '../types';
-import { X, Play, Volume2, Calendar, Phone, MapPin, User, Clock, RefreshCw, AlertCircle, ExternalLink, Lock } from 'lucide-react';
+import { X, Play, Volume2, Calendar, Phone, MapPin, User, Clock, AlertCircle, ExternalLink, Lock } from 'lucide-react';
 import { getCallsByPhone, updateAgendaStatus, getCallTranscript } from '../api';
 import { acquireAgendaLock, releaseAgendaLock, recordAgendaAudit, getAgendaLock } from '../services/api/agendas';
+import { Skeleton, SkeletonText } from './ui/skeleton';
 
 interface AgendaModalProps {
   agenda: Agenda | null;
@@ -625,9 +626,8 @@ export function AgendaModal({ agenda, isOpen, onClose, onStatusChange, isAuditor
                 )}
               </div>
               {loadingTranscript ? (
-                <div className="flex items-center gap-2 py-4 text-slate-500 text-sm">
-                  <RefreshCw className="w-4 h-4 animate-spin text-blue-500" />
-                  Cargando grabación...
+                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100" aria-busy="true" aria-label="Cargando">
+                  <Skeleton className="h-10 w-full rounded-full" />
                 </div>
               ) : localRecordings ? (
                 <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100">
@@ -656,9 +656,8 @@ export function AgendaModal({ agenda, isOpen, onClose, onStatusChange, isAuditor
             </div>
 
             {loadingTranscript ? (
-              <div className="flex items-center gap-2 py-6 text-slate-500 text-sm bg-slate-50 rounded-2xl border border-slate-100 px-4">
-                <RefreshCw className="w-4 h-4 animate-spin text-blue-500" />
-                Cargando transcripción...
+              <div className="bg-slate-50 rounded-2xl p-4 h-64 overflow-hidden border border-slate-100" aria-busy="true" aria-label="Cargando">
+                <SkeletonText lines={9} />
               </div>
             ) : localTranscript ? (
               <div className="bg-slate-50 rounded-2xl p-4 h-64 overflow-y-auto border border-slate-100">
@@ -684,9 +683,20 @@ export function AgendaModal({ agenda, isOpen, onClose, onStatusChange, isAuditor
             </div>
 
             {loadingCalls && (
-              <div className="flex items-center justify-center py-6 text-slate-600">
-                <RefreshCw className="w-5 h-5 animate-spin mr-2 text-blue-600" />
-                Cargando llamadas...
+              <div className="space-y-3" aria-busy="true" aria-label="Cargando">
+                <Skeleton className="h-4 w-64 max-w-full" />
+                <div className="divide-y divide-slate-200 border border-slate-200 rounded-2xl overflow-hidden bg-white">
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="p-3 md:p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                      <div className="flex-1 space-y-2">
+                        <Skeleton className="h-3.5 w-20" />
+                        <Skeleton className="h-3.5 w-56 max-w-full" />
+                        <Skeleton className="h-3 w-48 max-w-full" />
+                      </div>
+                      <Skeleton className="h-8 w-full md:w-48 md:ml-4 rounded-full" />
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

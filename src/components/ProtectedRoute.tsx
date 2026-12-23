@@ -10,16 +10,31 @@ import {
   getClientIdFromSession,
 } from '../lib/supabase'
 import { fetchAccountStatus, AccountStatus } from '../services/api/accountStatus'
+import { PageSkeleton, Skeleton } from './ui/skeleton'
 
 interface ProtectedRouteProps {
   children: React.ReactNode
 }
 
+// Mientras se valida la sesión: el esqueleto de la app (menú lateral + una sección cargando).
 const Cargando: React.FC = () => (
-  <div className="min-h-screen bg-white flex flex-col items-center justify-center gap-3">
-    <span className="text-[#05163b] text-xl font-bold tracking-wide">uMindsAI Dashboard</span>
-    <img src="/favicon.ico" alt="logo" className="w-10 h-10" />
-    <div className="w-10 h-10 rounded-full border-2 border-gray-200 border-t-[#1e4a8a] animate-spin" />
+  <div className="min-h-screen bg-gray-50" aria-busy="true" aria-label="Cargando">
+    <aside className="fixed top-0 left-0 hidden h-full w-64 flex-col gap-3 border-r border-[#0a2a5a] bg-[#05163b] p-4 md:flex">
+      <div className="mb-4 flex items-center gap-2 px-2">
+        <img src="/favicon.ico" alt="" className="h-7 w-7" />
+        <span className="text-sm font-bold tracking-wide text-white">uMindsAI</span>
+      </div>
+      <Skeleton className="h-8 w-full bg-white/10" />
+      {Array.from({ length: 8 }, (_, i) => (
+        <div key={i} className="flex items-center gap-2 px-2 py-1.5">
+          <Skeleton className="h-5 w-5 shrink-0 bg-white/10" />
+          <Skeleton className={`h-3.5 bg-white/10 ${i % 3 === 0 ? 'w-24' : i % 3 === 1 ? 'w-32' : 'w-20'}`} />
+        </div>
+      ))}
+    </aside>
+    <div className="md:ml-64 p-4 md:p-8">
+      <PageSkeleton />
+    </div>
   </div>
 )
 

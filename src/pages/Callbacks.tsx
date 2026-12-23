@@ -22,6 +22,7 @@ import {
   X,
   Filter,
 } from "lucide-react";
+import { Skeleton } from "../components/ui/skeleton";
 
 interface CallbacksProps {
   onNavigate: (page: string) => void;
@@ -531,9 +532,30 @@ export function Callbacks({}: CallbacksProps) {
 
         {/* Loading state */}
         {loading && (
-          <div className="flex items-center justify-center py-12">
-            <RefreshCw className="animate-spin w-8 h-8 text-blue-600 mr-3" />
-            <span className="text-slate-600">Cargando callbacks...</span>
+          <div className="space-y-4" aria-busy="true" aria-label="Cargando">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="bg-white rounded-lg p-6 shadow-lg border border-slate-200">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Skeleton className="h-5 w-5 rounded-full" />
+                        <Skeleton className="h-5 w-44" />
+                      </div>
+                      <Skeleton className="h-6 w-20 rounded-full" />
+                    </div>
+                    <Skeleton className="h-4 w-36" />
+                    <Skeleton className="h-4 w-52" />
+                    <Skeleton className="h-4 w-44" />
+                  </div>
+                  <div className="space-y-3">
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-3.5 w-1/3" />
+                    <Skeleton className="h-3.5 w-1/2" />
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 

@@ -53,7 +53,8 @@ import { Chart } from "../components/ui/chart";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { AgendaModal } from "../components/AgendaModal";
-import { AgendaCalendar } from "../components/AgendaCalendar";
+import { AgendaCalendar, AgendaCalendarSkeleton } from "../components/AgendaCalendar";
+import { Skeleton, SkeletonText } from "../components/ui/skeleton";
 import { AgendaLimitsManager } from "../components/AgendaLimitsManager";
 import { exportAgendasToCSV, generateCSVFilename } from "../lib/csvExport";
 
@@ -1316,8 +1317,12 @@ export function Agendas({ onNavigate }: AgendasProps) {
                 </div>
 
                 {loadingAverage && (
-                  <div className="py-6 text-center text-slate-500 text-sm">
-                    Calculando promedio de llamadas...
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center" aria-busy="true" aria-label="Cargando">
+                    <div className="space-y-2 flex flex-col items-center md:items-start">
+                      <Skeleton className="h-9 w-20" />
+                      <Skeleton className="h-4 w-44" />
+                    </div>
+                    <Skeleton className="md:col-span-2 h-[180px] w-full rounded-lg" />
                   </div>
                 )}
                 {!loadingAverage && averageStats !== null && (
@@ -1906,10 +1911,58 @@ export function Agendas({ onNavigate }: AgendasProps) {
             </div>
 
             {/* Loading state */}
-            {loading && (
-              <div className="flex items-center justify-center py-12">
-                <RefreshCw className="animate-spin w-8 h-8 text-blue-600 mr-3" />
-                <span className="text-slate-600">Cargando agendas...</span>
+            {loading && listViewMode === "grouped" && (
+              <div className="space-y-3" aria-busy="true" aria-label="Cargando">
+                {Array.from({ length: 5 }, (_, i) => (
+                  <div key={i} className="bg-white border border-slate-200 rounded-2xl shadow-md overflow-hidden">
+                    <div className="flex items-center justify-between px-6 py-4 gap-4">
+                      <div className="flex items-center gap-4 min-w-0">
+                        <Skeleton className="shrink-0 w-12 h-12 rounded-xl" />
+                        <div className="space-y-2">
+                          <Skeleton className="h-2.5 w-14" />
+                          <Skeleton className="h-4 w-40" />
+                          <div className="flex gap-1">
+                            <Skeleton className="h-5 w-14 rounded-full" />
+                            <Skeleton className="h-5 w-14 rounded-full" />
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <Skeleton className="hidden sm:block h-8 w-24 rounded-full" />
+                        <div className="hidden md:flex items-center gap-2">
+                          <Skeleton className="h-6 w-24 rounded-full" />
+                          <Skeleton className="h-6 w-24 rounded-full" />
+                        </div>
+                        <Skeleton className="h-7 w-7 rounded-lg" />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {loading && listViewMode === "list" && (
+              <div className="space-y-4" aria-busy="true" aria-label="Cargando">
+                {Array.from({ length: 4 }, (_, i) => (
+                  <div key={i} className="bg-white border border-slate-200 shadow-xl shadow-slate-200/50 rounded-[16px] overflow-hidden">
+                    <div className="p-6">
+                      <div className="flex items-start justify-between gap-4 mb-4">
+                        <div className="flex items-start gap-4">
+                          <Skeleton className="h-12 w-12 rounded-xl" />
+                          <div className="space-y-2.5">
+                            <Skeleton className="h-6 w-48" />
+                            <Skeleton className="h-4 w-64 max-w-full" />
+                          </div>
+                        </div>
+                        <Skeleton className="h-10 w-10 rounded-lg" />
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-2">
+                        <SkeletonText lines={3} />
+                        <SkeletonText lines={3} />
+                        <SkeletonText lines={3} />
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
 
@@ -2512,10 +2565,7 @@ export function Agendas({ onNavigate }: AgendasProps) {
               </p>
             </div>
             {loading ? (
-              <div className="flex items-center justify-center py-12">
-                <RefreshCw className="animate-spin w-8 h-8 text-blue-600 mr-3" />
-                <span className="text-slate-600">Cargando calendario...</span>
-              </div>
+              <AgendaCalendarSkeleton />
             ) : error ? (
               <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                 <div className="flex items-center">
@@ -2566,10 +2616,7 @@ export function Agendas({ onNavigate }: AgendasProps) {
               </p>
             </div>
             {loading ? (
-              <div className="flex items-center justify-center py-12">
-                <RefreshCw className="animate-spin w-8 h-8 text-emerald-600 mr-3" />
-                <span className="text-slate-600">Cargando calendario...</span>
-              </div>
+              <AgendaCalendarSkeleton />
             ) : error ? (
               <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                 <div className="flex items-center">
