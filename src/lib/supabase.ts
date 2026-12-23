@@ -520,6 +520,10 @@ export const canAccessBatchCampaigns = (): boolean => canAccessFeature('batch_ca
 // .lanzamiento_v2 = true si el usuario tiene permissions definidos).
 export const canAccessLanzamientoV2 = (): boolean => canAccessFeature('lanzamiento_v2');
 
+// Frases de los agentes: el cliente edita la frase al humano / preatendedor / apertura de sus
+// agentes (clients.metadata.frases_agentes). El backend aplica el mismo control.
+export const canAccessFrasesAgentes = (): boolean => canAccessFeature('frases_agentes');
+
 // Obtiene el role del usuario desde userData en sessionStorage
 export const getUserRole = (): string | null => {
   try {

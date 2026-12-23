@@ -1,0 +1,112 @@
+import { BASE_URL } from './config';
+import { authedFetch } from './http';
+
+// Frases de los agentes (backend: /api/agent-phrases/:clientId). Las frases se leen del agente
+// en vivo (Retell o CallShift) y, al guardar, el backend las reemplaza en el agente.
+
+export type PhraseProvider = 'retell' | 'callshift';
+export type PhraseField = 'human' | 'screener' | 'opening';
+
+export interface AgentPhraseField {
+  field: PhraseField;
+  label: string;
+  /** null: no se encontró en el agente (no se puede editar). */
+  value: string | null;
+  /** En cuántos lugares del agente está (mensaje inicial + guion). */
+  places: number;
+  problem: string | null;
+  last_changed_at: string | null;
+  last_changed_by: string | null;
+}
+
+export interface AgentPhraseAgent {
+  provider: PhraseProvider;
+  agent_id: string;
+  /** Nombre en la plataforma. */
+  name: string;
+  code: string;
+  label: string;
+  country: string;
+  cartera: string;
+  product: string;
+  kind: string;
+  fields: AgentPhraseField[];
+  error: string | null;
+  warning: string | null;
+}
+
+export interface AgentPhraseChange {
+  id: number;
+  provider: PhraseProvider;
+  agent_id: string;
+  agent_name: string;
+  code: string | null;
+  label: string | null;
+  field: PhraseField;
+  field_label: string;
+  old_value: string;
+  new_value: string;
+  places: number;
+  reverts: number | null;
+  changed_by: string | null;
+  changed_at: string;
+}
+
+export interface ApplyPhraseResult {
+  field: PhraseField;
+  label: string;
+  old_value: string;
+  value: string;
+  places: number;
+  change_id: number | null;
+  warning: string | null;
+}
+
+/** Error del backend con su código (stale, unknown_variable, ...) y, si aplica, la frase actual. */
+export class AgentPhraseError extends Error {
+  constructor(message: string, public code: string | undefined, public status: number, public current?: string) {
+    super(message);
+  }
+}
+
+const base = (clientId: string) => `${BASE_URL}/api/agent-phrases/${encodeURIComponent(clientId)}`;
+
+async function parse<T>(res: Response): Promise<T> {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const d = data as { error?: string; code?: string; current?: string };
+    const message = res.status === 404 && !d.code
+      ? 'El servidor todavía no tiene las frases de los agentes. Falta desplegar el backend.'
+      : d.error || `Error ${res.status}`;
+    throw new AgentPhraseError(message, d.code, res.status, d.current);
+  }
+  return data as T;
+}
+
+export async function fetchAgentPhrases(clientId: string): Promise<{ agents: AgentPhraseAgent[]; storage: boolean }> {
+  const res = await authedFetch(base(clientId), { cache: 'no-store' });
+  return parse(res);
+}
+
+export async function fetchAgentPhraseChanges(clientId: string): Promise<AgentPhraseChange[]> {
+  const res = await authedFetch(`${base(clientId)}/changes`, { cache: 'no-store' });
+  return (await parse<{ changes: AgentPhraseChange[] }>(res)).changes;
+}
+
+export async function applyAgentPhrase(
+  clientId: string,
+  agent: { provider: PhraseProvider; agent_id: string },
+  body: { field: PhraseField; expected: string; value: string },
+): Promise<ApplyPhraseResult> {
+  const res = await authedFetch(`${base(clientId)}/${agent.provider}/${encodeURIComponent(agent.agent_id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return parse(res);
+}
+
+export async function revertAgentPhraseChange(clientId: string, changeId: number): Promise<ApplyPhraseResult> {
+  const res = await authedFetch(`${base(clientId)}/changes/${changeId}/revert`, { method: 'POST' });
+  return parse(res);
+}

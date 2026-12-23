@@ -25,6 +25,7 @@ export const PAGE_IDS = [
   'presupuesto',
   'seguimientos',
   'agentes',
+  'frases-agentes',
   'configuracion',
   'planes',
   'creditos',
