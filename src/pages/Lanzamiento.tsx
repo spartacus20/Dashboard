@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Skeleton } from '../components/ui/skeleton';
+import { LanzamientoMetricsSkeleton } from '../components/skeletons/sections/LanzamientoSectionSkeleton';
 import { Phone, PhoneCall, PhoneOff, Link, MousePointer, Ban, RefreshCw, Calendar, TrendingUp, Globe, CalendarDays, Lock, Activity, ChevronLeft, ChevronRight, Check, ChevronDown, Download, X } from 'lucide-react';
 import { fetchLanzamientoMetricsToday, fetchLanzamientoMetricsCustom, fetchAsistenciaFunnelMetrics, fetchLanzamientoMetricsDailyRange, type DailyLanzamientoMetric } from '../api';
 import { REGION_OPTIONS, REGION_PAISES, COUNTRY_FLAGS } from '../lib/constants';
@@ -108,8 +109,9 @@ const Lanzamiento: React.FC = () => {
   const { launchEnabled } = useCallsContext();
   const [metrics, setMetrics] = useState<LanzamientoMetrics | null>(null);
   const [funnel, setFunnel] = useState<FunnelMetrics | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [loadingFunnel, setLoadingFunnel] = useState(false);
+  // Arranca cargando: la carga se dispara al montar; si arrancara en false se vería un instante el estado vacío. (el rango inicial es Hoy, que carga solo)
+  const [loading, setLoading] = useState(true);
+  const [loadingFunnel, setLoadingFunnel] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [timeRange, setTimeRange] = useState<'today' | 'custom'>('today');
   const [startDate, setStartDate] = useState<string>('');
@@ -741,60 +743,7 @@ const Lanzamiento: React.FC = () => {
 
       {/* Métricas principales */}
       {loading ? (
-        // Misma forma que las métricas: resumen, 6 tarjetas y tarjetas por país.
-        <div className="space-y-6" aria-busy="true" aria-label="Cargando">
-          <Card>
-            <CardHeader>
-              <Skeleton className="h-6 w-56" />
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-4 md:grid-cols-3">
-                {Array.from({ length: 3 }, (_, i) => (
-                  <div key={i} className="flex flex-col items-center gap-2 p-4 bg-gray-50 rounded-lg">
-                    <Skeleton className="h-7 w-16" />
-                    <Skeleton className="h-3.5 w-32" />
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            {Array.from({ length: 6 }, (_, i) => (
-              <Card key={i}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <Skeleton className="h-3.5 w-24" />
-                  <Skeleton className="h-8 w-8 rounded-full" />
-                </CardHeader>
-                <CardContent>
-                  <Skeleton className="h-7 w-16" />
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-          <div>
-            <div className="flex items-center justify-between gap-4 mb-4">
-              <Skeleton className="h-8 w-56" />
-              <Skeleton className="h-9 w-52" />
-            </div>
-            <div className="flex gap-6 overflow-hidden">
-              {Array.from({ length: 3 }, (_, i) => (
-                <Card key={i} className="flex-shrink-0 w-[300px]">
-                  <CardHeader className="pb-2">
-                    <Skeleton className="h-5 w-32" />
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {Array.from({ length: 5 }, (_, j) => (
-                      <div key={j} className="flex items-center justify-between">
-                        <Skeleton className="h-3.5 w-28" />
-                        <Skeleton className="h-3.5 w-12" />
-                      </div>
-                    ))}
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </div>
-        </div>
+        <LanzamientoMetricsSkeleton />
       ) : error ? (
         <div className="text-center py-12">
           <p className="text-red-500 mb-4">{error}</p>

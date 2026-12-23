@@ -13,7 +13,7 @@ import {
 } from '../api';
 import { FacturacionChart } from '../components/dashboard/FacturacionChart';
 import { ROIChart } from '../components/dashboard/ROIChart';
-import { Skeleton, SkeletonChart, SkeletonStatCards, SkeletonText } from '../components/ui/skeleton';
+import { VentasSectionSkeleton } from '../components/skeletons/sections/VentasSectionSkeleton';
 import { getMadridMidnight, formatMadridDateYYYYMMDD, getPeriodRange } from '../lib/dateUtils';
 import { getUserTimezone } from '../lib/supabase';
 
@@ -247,54 +247,7 @@ export function Ventas({ }: VentasProps) {
   }, []);
 
   if (loading) {
-    return (
-      <div className="p-8 space-y-8" aria-busy="true" aria-label="Cargando">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-700 to-indigo-800 mb-2">
-              Análisis de Ventas
-            </h2>
-            <p className="text-slate-600">
-              Métricas clave de rendimiento de ventas y conversión
-            </p>
-          </div>
-          <Skeleton className="h-9 w-36 rounded-md" />
-        </div>
-
-        {/* Filtros de período */}
-        <div className="mb-6 flex flex-wrap gap-4 items-center p-4 bg-slate-100 rounded-lg border border-slate-200">
-          <Skeleton className="h-4 w-16" />
-          <Skeleton className="h-9 w-48" />
-        </div>
-
-        {/* Tarjetas de métricas */}
-        <SkeletonStatCards count={4} className="md:grid-cols-2" />
-        <SkeletonStatCards count={4} className="md:grid-cols-2" />
-
-        {/* Gráficos de facturación y ROI */}
-        <div className="space-y-6">
-          <SkeletonChart height={300} />
-          <SkeletonChart height={300} />
-        </div>
-
-        {/* Resumen */}
-        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm space-y-6">
-          <div className="space-y-2">
-            <Skeleton className="h-5 w-1/4" />
-            <Skeleton className="h-3.5 w-1/3" />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="space-y-4">
-                <Skeleton className="h-4 w-1/2" />
-                <SkeletonText lines={3} />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
+    return <VentasSectionSkeleton />;
   }
 
   if (error) {

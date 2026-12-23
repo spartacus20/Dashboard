@@ -32,7 +32,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { SkeletonTableRows } from '../components/ui/skeleton';
+import { Skeleton, SkeletonTableRows } from '../components/ui/skeleton';
 import { useDashboardRoute, navigateDashboard } from '../lib/dashboardRoute';
 
 type SeccionSoporteIA = 'incidencias' | 'fichas';
@@ -610,7 +610,12 @@ export function SoporteIA({ onNavigate: _onNavigate }: SoporteIAProps) {
                     className="bg-slate-700 border-b border-slate-600/80 px-2 py-2.5 font-semibold text-xs"
                     title={col.nombre}
                   >
-                    <span className="block truncate">{col.nombre}</span>
+                    {/* Mientras llegan los campos no hay nombres: barra, igual que el esqueleto de la sección */}
+                    {loading && !campoById.has(col.id) ? (
+                      <Skeleton className="h-4 w-3/4 bg-white/20" />
+                    ) : (
+                      <span className="block truncate">{col.nombre}</span>
+                    )}
                   </th>
                 ))}
               </tr>

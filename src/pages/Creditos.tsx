@@ -19,7 +19,8 @@ import { Button } from "../components/ui/button";
 import { BuyCreditsModal } from "../components/credits/BuyCreditsModal";
 import { AutoRechargeCard } from "../components/credits/AutoRechargeCard";
 import { InvoicesHistory } from "../components/credits/InvoicesHistory";
-import { Skeleton, SkeletonText } from "../components/ui/skeleton";
+import { Skeleton } from "../components/ui/skeleton";
+import { CreditosSectionSkeleton } from "../components/skeletons/sections/CreditosSectionSkeleton";
 
 const RANGES: { id: CreditsUsageRange; label: string }[] = [
   { id: "today", label: "Hoy" },
@@ -68,54 +69,6 @@ function UsageBarsSkeleton() {
         </div>
       ))}
     </>
-  );
-}
-
-// Carga inicial de la página, con la misma grilla que el contenido.
-function CreditosSkeleton() {
-  return (
-    <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-8" aria-busy="true" aria-label="Cargando">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-2">
-          <Skeleton className="h-7 w-32" />
-          <Skeleton className="h-4 w-80" />
-        </div>
-        <Skeleton className="h-10 w-44 rounded-md" />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-2">
-              <Skeleton className="h-8 w-8 rounded-lg" />
-              <Skeleton className="h-4 w-28" />
-            </div>
-            <Skeleton className="mt-3 h-8 w-24" />
-            <Skeleton className="mt-2 h-3 w-36" />
-          </div>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Skeleton className="h-10 w-56 rounded-lg" />
-        <Skeleton className="h-10 w-36 rounded-md" />
-      </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <Skeleton className="h-5 w-64" />
-          <Skeleton className="mt-2 h-3.5 w-56" />
-          <div className="mt-5 space-y-4"><UsageBarsSkeleton /></div>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-          <Skeleton className="h-5 w-48" />
-          <SkeletonText lines={3} />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Skeleton className="h-10" />
-            <Skeleton className="h-10" />
-          </div>
-          <Skeleton className="h-9 w-40" />
-        </div>
-      </div>
-      <InvoicesHistory invoices={[]} loading />
-    </div>
   );
 }
 
@@ -196,7 +149,7 @@ export function Creditos() {
   }, [clientId, handlePurchased]);
 
   if (loading && !credits) {
-    return <CreditosSkeleton />;
+    return <CreditosSectionSkeleton />;
   }
   if (!credits || !clientId) {
     return (

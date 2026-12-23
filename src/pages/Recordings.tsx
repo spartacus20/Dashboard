@@ -16,7 +16,8 @@ import { EXPORT_ZONE_OPTIONS, LOCAL_ZONE, dayRangeIn, zoneHint, zoneLabel } from
 import { getUserTimezone } from '../lib/supabase';
 import { CampaignList } from '../components/CampaignFilter';
 import { RECORDINGS_PAGE_SIZE, RECORDINGS_PAGE_SIZE_OPTIONS } from '../lib/constants';
-import { Skeleton, SkeletonTableRows } from '../components/ui/skeleton';
+import { Skeleton } from '../components/ui/skeleton';
+import { RecordingsTableSkeleton } from '../components/skeletons/sections/RecordingsSectionSkeleton';
 
 // Formatea el motivo de fin/desconexión crudo (ej. "agent_hangup") a texto
 // legible ("Agent Hangup"): separa por _ / - / espacios y capitaliza cada
@@ -208,30 +209,6 @@ function getDuration(call: DetailedRetellCall): string {
 function formatCost(cost: number): string {
   return `$${(cost / 100).toFixed(2)}`;
 }
-
-// Componente de skeleton para las grabaciones
-const RecordingsSkeleton = () => {
-  return (
-    <div className="mb-6 rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm" aria-busy="true" aria-label="Cargando">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 border-b border-slate-200">
-            <tr>
-              {['Fecha', 'Duración', 'Motivo fin', 'Teléfono', 'Session ID', 'Estado'].map((h) => (
-                <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            <SkeletonTableRows rows={8} cols={6} cellClassName="px-4 py-3" rowClassName="border-b-0" />
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-};
 
 // Modal para rellamar usando los datos de una llamada existente
 interface RecallModalProps {
@@ -3044,7 +3021,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
 
           {/* Contenido principal */}
           {loadingAllCalls || loadingFilters ? (
-            <RecordingsSkeleton />
+            <RecordingsTableSkeleton />
           ) : error ? (
             <div className="py-10 text-center">
               <p className="text-red-500">Error: {error}</p>

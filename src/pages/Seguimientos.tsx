@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useCallsContext } from '../context/CallsContext';
 import { Skeleton, SkeletonTableRows } from '../components/ui/skeleton';
+import { SeguimientosCampaignsSkeleton } from '../components/skeletons/sections/SeguimientosSectionSkeleton';
 import { isAdmin, canAccessSeguimientos } from '../lib/supabase';
 import { BASE_URL } from '../services/api/config';
 import {
@@ -103,14 +104,16 @@ export function Seguimientos({ onNavigate: _onNavigate }: SeguimientosProps) {
   const [statusFilter, setStatusFilter] = useState('');
   const [fechaInicio, setFechaInicio] = useState('');
   const [fechaFin, setFechaFin] = useState('');
-  const [loadingRecords, setLoadingRecords] = useState(false);
+  // Arranca cargando lo que se ve primero (grilla de campañas o registros): la carga se dispara al
+  // montar; si arrancara en false se vería un instante "No hay campañas" / "No hay registros".
+  const [loadingRecords, setLoadingRecords] = useState(!isCampaignMode);
   const [errorRecords, setErrorRecords] = useState('');
 
   // — Campaign state (solo cuando isCampaignMode) —
   // undefined = mostrando grid de campañas | null = registros sin campaña | string = campaña específica
   const [campaigns, setCampaigns] = useState<CampaignSummary[]>([]);
   const [selectedBatchId, setSelectedBatchId] = useState<string | null | undefined>(undefined);
-  const [loadingCampaigns, setLoadingCampaigns] = useState(false);
+  const [loadingCampaigns, setLoadingCampaigns] = useState(isCampaignMode);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date | null>(null);
 
   // — Config state —
@@ -428,39 +431,7 @@ export function Seguimientos({ onNavigate: _onNavigate }: SeguimientosProps) {
           {isCampaignMode && selectedBatchId === undefined && (
             <>
               {loadingCampaigns ? (
-                <div className="space-y-4" aria-busy="true" aria-label="Cargando">
-                  <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-2">
-                    {Array.from({ length: 6 }, (_, i) => (
-                      <div key={i} className="bg-white border border-gray-200 rounded-xl p-4 flex flex-col gap-2">
-                        <Skeleton className="h-3 w-24" />
-                        <Skeleton className="h-7 w-14" />
-                      </div>
-                    ))}
-                  </div>
-                  <div className="flex flex-col gap-4">
-                    {Array.from({ length: 3 }, (_, i) => (
-                      <div key={i} className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-4">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="space-y-1.5 min-w-0 flex-1">
-                            <Skeleton className={`h-4 ${i % 2 ? 'w-1/4' : 'w-1/3'}`} />
-                            <Skeleton className="h-3 w-48" />
-                            <Skeleton className="h-3 w-28" />
-                          </div>
-                          <Skeleton className="h-5 w-16 rounded-full shrink-0" />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Skeleton className="h-2 w-full rounded-full" />
-                          <div className="flex gap-3">
-                            <Skeleton className="h-3 w-20" />
-                            <Skeleton className="h-3 w-20" />
-                            <Skeleton className="h-3 w-16" />
-                          </div>
-                        </div>
-                        <div className="flex justify-end"><Skeleton className="h-4 w-28" /></div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <SeguimientosCampaignsSkeleton />
               ) : campaigns.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-gray-400">
                   <LayoutGrid className="w-10 h-10 mb-3 opacity-30" />

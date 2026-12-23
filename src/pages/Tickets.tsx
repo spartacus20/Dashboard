@@ -6,6 +6,7 @@ import { useDashboardRoute, navigateDashboard } from '../lib/dashboardRoute';
 import { AlertCircle, ClipboardList, Pencil, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Skeleton } from '../components/ui/skeleton';
+import { TicketsListSkeleton } from '../components/skeletons/sections/TicketsSectionSkeleton';
 
 interface TicketsProps {
   onNavigate: (page: string) => void;
@@ -14,7 +15,8 @@ interface TicketsProps {
 export function Tickets({ onNavigate: _onNavigate }: TicketsProps) {
   const { clientId } = useCallsContext();
   const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [loading, setLoading] = useState(false);
+  // Arranca cargando: la carga se dispara al montar; si arrancara en false se vería un instante el estado vacío.
+  const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [deleteConfirmTicket, setDeleteConfirmTicket] = useState<Ticket | null>(null);
@@ -257,24 +259,7 @@ export function Tickets({ onNavigate: _onNavigate }: TicketsProps) {
         </div>
         <div className="p-6 space-y-4">
           {loading ? (
-            <div className="space-y-4" aria-busy="true" aria-label="Cargando">
-              {Array.from({ length: 4 }, (_, i) => (
-                <div key={i} className="rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4 p-5">
-                  <div className="flex-1 w-full space-y-3">
-                    <div className="flex items-center gap-3">
-                      <Skeleton className="h-6 w-56" />
-                      <Skeleton className="h-6 w-24 rounded-full" />
-                    </div>
-                    <Skeleton className="h-3.5 w-3/4" />
-                    <Skeleton className="h-3 w-36" />
-                  </div>
-                  <div className="flex gap-2 shrink-0">
-                    <Skeleton className="h-8 w-20" />
-                    <Skeleton className="h-8 w-24" />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <TicketsListSkeleton />
           ) : tickets.length === 0 ? (
             <div className="text-slate-500 text-center py-8">
               No hay tickets cargados todavÃ­a.

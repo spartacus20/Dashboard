@@ -44,7 +44,7 @@ import {
 } from './lib/supabase';
 import { X, Upload, Phone, Info, Check, RefreshCw, Trash2, AlertTriangle } from 'lucide-react';
 import { useDashboardRoute, navigateDashboard } from './lib/dashboardRoute';
-import { PageSkeleton } from './components/ui/skeleton';
+import { SectionSkeleton } from './components/skeletons/SectionSkeleton';
 
 function DashboardApp() {
   // La URL es la fuente de verdad de la navegación (/dashboard/<page>[/<detailId>]).
@@ -362,7 +362,7 @@ function DashboardApp() {
           </div>
         )}
         <Suspense
-          fallback={<PageSkeleton />}
+          fallback={<SectionSkeleton page={currentPage} />}
         >
         {currentPage === 'dashboard' && !dashboardEnabled && (
           <div className="flex items-center justify-center h-64">
