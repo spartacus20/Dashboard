@@ -27,8 +27,6 @@ const PLACEHOLDER_HELP: Record<string, string> = {
   "{{contact.firstName}}": "el nombre del contacto",
 };
 
-const PROVIDER_LABEL: Record<string, string> = { retell: "Retell", callshift: "CallShift" };
-
 const dateTime = (iso: string) =>
   new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -354,7 +352,7 @@ export function FrasesAgentes() {
     const q = search.trim().toLowerCase();
     if (!q) return agents;
     return agents.filter((a) =>
-      [a.name, a.code, a.label, a.country, a.product, a.cartera, a.kind, PROVIDER_LABEL[a.provider]]
+      [a.name, a.code, a.label, a.country, a.product, a.cartera, a.kind]
         .some((v) => v && v.toLowerCase().includes(q)));
   }, [agents, search]);
 
@@ -416,7 +414,6 @@ export function FrasesAgentes() {
                 <thead>
                   <tr className="bg-[#0d3060] text-white text-xs uppercase tracking-wider">
                     <th className="px-5 py-3 text-left font-semibold">Nombre</th>
-                    <th className="px-5 py-3 text-left font-semibold">Plataforma</th>
                     <th className="px-5 py-3 text-left font-semibold">País</th>
                     <th className="px-5 py-3 text-left font-semibold">Frases</th>
                     <th className="px-5 py-3 text-left font-semibold whitespace-nowrap">Último cambio</th>
@@ -425,16 +422,16 @@ export function FrasesAgentes() {
                 </thead>
                 <tbody>
                   {loadingList ? (
-                    <tr><td colSpan={6} className="py-16 text-center text-gray-400">
+                    <tr><td colSpan={5} className="py-16 text-center text-gray-400">
                       <div className="flex items-center justify-center gap-2"><Loader2 className="w-5 h-5 animate-spin" /><span className="text-sm">Cargando agentes…</span></div>
                     </td></tr>
                   ) : filtered.length === 0 ? (
-                    <tr><td colSpan={6} className="py-16 text-center text-gray-400">
+                    <tr><td colSpan={5} className="py-16 text-center text-gray-400">
                       <Bot className="w-8 h-8 mx-auto mb-2 opacity-30" />
                       <p className="text-sm">{agents.length === 0 ? "No se encontraron agentes" : "Sin resultados"}</p>
                     </td></tr>
                   ) : filtered.map((a, idx) => {
-                    const extra = [a.label, a.product, a.kind, a.cartera].filter(Boolean).join(" · ");
+                    const extra = a.label || [a.product, a.kind, a.cartera].filter(Boolean).join(" · ");
                     return (
                       <tr
                         key={keyOf(a)}
@@ -446,18 +443,11 @@ export function FrasesAgentes() {
                             <div className="p-1.5 bg-blue-100 rounded-md shrink-0"><Bot className="w-3.5 h-3.5 text-blue-600" /></div>
                             <div className="min-w-0">
                               <div className="font-medium text-gray-900">{title(a)}</div>
-                              <div className="text-[11px] text-gray-400 mt-0.5 truncate">
-                                {extra || (a.code && a.name !== a.code ? a.name : a.agent_id)}
-                              </div>
+                              {(extra || (a.code && a.name !== a.code)) && (
+                                <div className="text-[11px] text-gray-400 mt-0.5 truncate">{extra || a.name}</div>
+                              )}
                             </div>
                           </div>
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
-                            a.provider === "retell" ? "bg-indigo-50 text-indigo-700" : "bg-emerald-50 text-emerald-700"
-                          }`}>
-                            {PROVIDER_LABEL[a.provider] ?? a.provider}
-                          </span>
                         </td>
                         <td className="px-5 py-3.5 text-gray-600">{a.country || <span className="text-gray-300">—</span>}</td>
                         <td className="px-5 py-3.5 text-xs text-gray-500">{a.editable.join(" · ")}</td>
@@ -486,7 +476,7 @@ export function FrasesAgentes() {
 
   // ── Detalle ────────────────────────────────────────────────────────────────
   const info = detail ?? selected;
-  const chips = [PROVIDER_LABEL[info.provider], info.country, info.product, info.kind, info.cartera].filter(Boolean);
+  const chips = [info.country, info.product, info.kind, info.cartera].filter(Boolean);
   return (
     <div className="p-8 space-y-5">
       {header}
@@ -495,9 +485,6 @@ export function FrasesAgentes() {
         {chips.map((c) => (
           <span key={c} className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{c}</span>
         ))}
-        {info.code && info.name && info.name !== info.code && (
-          <span className="text-xs text-gray-400">En la plataforma: {info.name}</span>
-        )}
       </div>
 
       <p className="text-sm text-gray-500">
