@@ -27,7 +27,6 @@ import {
   Settings,
   CreditCard,
   MoreVertical,
-  MessageSquareQuote,
 } from "lucide-react";
 import { useCallsContext } from "../../context/CallsContext";
 import { useCredits } from "../../hooks/useCredits";
@@ -597,8 +596,8 @@ export function Sidebar({
                   : "text-gray-300 hover:bg-[#0a2a5a]"
               } rounded-lg`}
             >
-              <MessageSquareQuote className="w-5 h-5 shrink-0 transition-transform group-hover:scale-110" />
-              Frases de los agentes
+              <BrainCircuit className="w-5 h-5 shrink-0 transition-transform group-hover:scale-110" />
+              Agentes
             </button>
           )}
           {canAccessNumTel && (
