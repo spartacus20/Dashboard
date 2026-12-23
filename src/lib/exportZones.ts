@@ -6,7 +6,7 @@ export const LOCAL_ZONE = 'local';
 
 // Lo que se puede elegir en el modal. Los países son los que se llaman hoy; el resto queda en "local".
 export const EXPORT_ZONE_OPTIONS: { value: string; label: string }[] = [
-  { value: LOCAL_ZONE, label: 'Hora de cada país (según el teléfono)' },
+  { value: LOCAL_ZONE, label: 'Hora de cada país' },
   { value: 'America/Argentina/Buenos_Aires', label: 'Argentina' },
   { value: 'America/Sao_Paulo', label: 'Brasil (Brasilia)' },
   { value: 'America/Santiago', label: 'Chile' },
@@ -46,4 +46,14 @@ export const dayRangeIn = (ms: number, zone: string, userZone: string): { first:
   }
   const days = [...Object.keys(ZONE_COUNTRY), userZone].map((z) => dayIn(ms, z)).sort();
   return { first: days[0], last: days[days.length - 1] };
+};
+
+// Segunda línea de cada opción: diferencia con UTC y la hora de ahora ahí ("UTC−3 · ahora 10:32").
+export const zoneHint = (zone: string, now: Date = new Date()): string => {
+  if (zone === LOCAL_ZONE) return 'La de cada llamada, según el prefijo del teléfono';
+  const offset = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' })
+    .formatToParts(now).find((p) => p.type === 'timeZoneName')?.value ?? '';
+  const utc = offset.replace('GMT', 'UTC').replace('-', '−');
+  const time = now.toLocaleTimeString('es-ES', { timeZone: zone, hour: '2-digit', minute: '2-digit' });
+  return `${utc} · ahora ${time}`;
 };
