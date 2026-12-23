@@ -1,6 +1,6 @@
 import React from 'react';
 import { toast } from 'sonner';
-import { Play, Pause, Download, Clock, ChevronDown, ChevronUp, Search, X, Phone, ChevronLeft, ChevronRight, ListFilter, PhoneOff, RefreshCw, PhoneCall, Plus, User, Send, CalendarDays, Megaphone } from 'lucide-react';
+import { Play, Pause, Download, Clock, ChevronDown, ChevronUp, Search, X, Phone, ChevronLeft, ChevronRight, ListFilter, PhoneOff, RefreshCw, PhoneCall, Plus, User, Send, CalendarDays, Megaphone, Globe, CheckCircle, Layers } from 'lucide-react';
 import type { DetailedRetellCall, FilterCriteria, RetellAgent, RetellPhoneNumber } from '../types';
 import { useCallsContext } from '../context/CallsContext';
 import { useDashboardRoute, navigateDashboard } from '../lib/dashboardRoute';
@@ -10,8 +10,9 @@ import { listCalls, exportCallsWithColumns, exportCallReport, fetchAgents, creat
 import type { CallAgent, ReportProductFields as ReportProductFieldValues, ReportProductsResponse } from '../api';
 import { NO_CAMPAIGN, campaignDate, campaignLabel, campaignName as nameOfCampaign, useCallCampaigns } from '../hooks/useCallCampaigns';
 import { MultiSelectFilter } from '../components/recordings/MultiSelectFilter';
+import { SelectFilter } from '../components/recordings/SelectFilter';
 import { ReportProductFields, type ReportProductRow } from '../components/recordings/ReportProductFields';
-import { EXPORT_ZONE_OPTIONS, LOCAL_ZONE, dayRangeIn, zoneLabel } from '../lib/exportZones';
+import { EXPORT_ZONE_OPTIONS, LOCAL_ZONE, dayRangeIn, zoneHint, zoneLabel } from '../lib/exportZones';
 import { getUserTimezone } from '../lib/supabase';
 import { CampaignList } from '../components/CampaignFilter';
 import { RECORDINGS_PAGE_SIZE, RECORDINGS_PAGE_SIZE_OPTIONS } from '../lib/constants';
@@ -49,8 +50,13 @@ const REPORT_COLUMNS: { key: string; label: string; optional?: boolean }[] = [
   { key: 'recording', label: 'Grabación', optional: true },
 ];
 const DEFAULT_REPORT_COLUMNS = REPORT_COLUMNS.filter((c) => !c.optional).map((c) => c.key);
-type ReportFields = { bot: string; vertical: string; message: string; columns: string[]; extra: string[] };
-const defaultReportFields = (): ReportFields => ({ bot: '', vertical: '', message: '1', columns: DEFAULT_REPORT_COLUMNS, extra: [] });
+// oneSheet: todas las campañas en una hoja (por defecto); si no, una hoja por campaña.
+type ReportFields = { bot: string; vertical: string; message: string; columns: string[]; extra: string[]; oneSheet: boolean };
+const defaultReportFields = (): ReportFields => ({ bot: '', vertical: '', message: '1', columns: DEFAULT_REPORT_COLUMNS, extra: [], oneSheet: true });
+// Verticales del filtro del reporte. El backend deduce la de cada llamada del agente o la campaña
+// (mas-sol services/reportVerticals); "Sin vertical" son las que no se pudieron ubicar.
+const REPORT_VERTICALS = ['PPV', 'Seller', 'Cuota Fija', 'Dinero Plus', 'Préstamo Personal'];
+const NO_VERTICAL = 'Sin vertical';
 
 function formatEndReason(raw?: string | null): string {
   if (!raw || raw === '—') return '—';
@@ -791,6 +797,8 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   const [exportAgentIds, setExportAgentIds] = React.useState<string[]>([]);
   // Campaña del export: arranca con la de la tabla y se puede cambiar en el modal
   const [exportCampaignIds, setExportCampaignIds] = React.useState<string[]>([]);
+  // Verticales del reporte por llamada ([] = todas). Solo las usa el formato reporte.
+  const [exportVerticals, setExportVerticals] = React.useState<string[]>([]);
   const [exportStatus, setExportStatus] = React.useState<string | null>(null);
   // Horario del export: en qué hora están el rango de fechas y la columna "Fecha y Hora".
   const [exportTimezone, setExportTimezone] = React.useState(LOCAL_ZONE);
@@ -1641,6 +1649,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
           ...saved,
           columns: Array.isArray(saved.columns) ? saved.columns.filter((k: unknown) => known.has(String(k))) : base.columns,
           extra: Array.isArray(saved.extra) ? saved.extra.map(String) : [],
+          oneSheet: saved.oneSheet !== false,
         });
       }
     } catch {
@@ -1662,12 +1671,33 @@ export function Recordings({ onNavigate }: RecordingsProps) {
     if (exportAgentIds.length) params.agent_id = exportAgentIds.length === 1 ? exportAgentIds[0] : exportAgentIds;
     if (exportCampaignIds.length) params.campaign_id = exportCampaignIds.length === 1 ? exportCampaignIds[0] : exportCampaignIds;
     if (searchTerm && searchTerm.trim()) params.call_id = searchTerm.trim();
+    if (exportFormat === 'reporte' && exportVerticals.length) params.vertical = exportVerticals;
     Object.assign(params, durationParams());
     // Fechas sin zona: el backend las toma en el horario elegido (params.timezone).
     if (exportStartDate) params.fecha_inicio = `${exportStartDate}T${exportStartTime || '00:00'}:00`;
     if (exportEndDate) params.fecha_fin = `${exportEndDate}T${exportEndTime || '23:59'}:59`;
     return params;
   };
+
+  const exportZoneOptions = React.useMemo(() => {
+    const now = new Date();
+    return EXPORT_ZONE_OPTIONS.map(o => ({ ...o, hint: zoneHint(o.value, now) }));
+  }, [showExportModal]); // eslint-disable-line react-hooks/exhaustive-deps -- "ahora" se refresca al abrir
+
+  // Opciones de vertical, con cuántas llamadas hay de cada una con el resto de los filtros.
+  // "Sin vertical" aparece solo si hay llamadas así (o ya estaba elegida).
+  const exportVerticalOptions = React.useMemo(() => {
+    const calls = new Map((reportProducts?.verticals ?? []).map((v) => [v.name, v.calls]));
+    const hint = (name: string) => {
+      const n = calls.get(name);
+      return n === undefined ? null : `${n.toLocaleString('es-ES')} ${n === 1 ? 'llamada' : 'llamadas'}`;
+    };
+    const options = REPORT_VERTICALS.map((name) => ({ value: name, label: name, hint: hint(name) }));
+    if ((calls.get(NO_VERTICAL) ?? 0) > 0 || exportVerticals.includes(NO_VERTICAL)) {
+      options.push({ value: NO_VERTICAL, label: NO_VERTICAL, hint: hint(NO_VERTICAL) });
+    }
+    return options;
+  }, [reportProducts, exportVerticals]);
 
   // Sin fechas ni campañas no se exporta. "Sin campaña" no cuenta: sería todo el historial.
   const exportNeedsRange = !exportStartDate && !exportEndDate && (!exportCampaignIds.length || exportCampaignIds.includes(NO_CAMPAIGN));
@@ -1794,7 +1824,13 @@ export function Recordings({ onNavigate }: RecordingsProps) {
           ...filters,
           client_id: clientId,
           // bot/vertical/message sueltos ya no se usan: van por producto.
-          report: { ...reportFields, bot: '', vertical: '', message: '', columns, ...(products.length ? { products } : {}) },
+          report: {
+            ...reportFields,
+            bot: '', vertical: '', message: '',
+            columns,
+            by_campaign: !reportFields.oneSheet,
+            ...(products.length ? { products } : {}),
+          },
         });
         if (report.total === 0) {
           setExportError('No hay llamadas en el rango seleccionado.');
@@ -3665,16 +3701,16 @@ export function Recordings({ onNavigate }: RecordingsProps) {
               <div>
                 <h4 className="text-md font-medium text-gray-800 mb-3">Rango de fechas</h4>
                 <div className="mb-3">
-                  <label htmlFor="export-timezone" className="block text-sm font-medium text-gray-700 mb-2">Horario</label>
-                  <select
-                    id="export-timezone"
+                  <span className="block text-sm font-medium text-gray-700 mb-2">Horario</span>
+                  <SelectFilter
+                    ariaLabel="Horario"
+                    options={exportZoneOptions}
                     value={exportTimezone}
-                    onChange={(e) => setExportTimezone(e.target.value)}
-                    className="w-full h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700"
+                    onChange={setExportTimezone}
+                    icon={<Globe className="h-4 w-4" />}
+                    searchPlaceholder="Buscar país"
                     disabled={exportLoading}
-                  >
-                    {EXPORT_ZONE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
+                  />
                   <p className="mt-1 text-xs text-slate-500">
                     {exportTimezone === LOCAL_ZONE
                       ? 'Cada llamada en la hora de su país: el 16/12 de Brasil y el 16/12 de México, aunque vayan en el mismo archivo. Las fechas de abajo y la columna "Fecha y Hora" usan esa hora.'
@@ -3754,6 +3790,25 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                       </p>
                     </div>
                   )}
+                  {exportFormat === 'reporte' && (
+                    <div className="sm:col-span-2">
+                      <span className="block text-sm font-medium text-gray-700 mb-2">Vertical</span>
+                      <MultiSelectFilter
+                        options={exportVerticalOptions}
+                        value={exportVerticals}
+                        onChange={setExportVerticals}
+                        allLabel="Todas las verticales"
+                        noun={['vertical', 'verticales']}
+                        icon={<Layers className="h-4 w-4" />}
+                        searchPlaceholder="Buscar vertical"
+                        loading={reportProductsLoading && !reportProducts}
+                        disabled={exportLoading}
+                      />
+                      <p className="mt-1 text-xs text-slate-500">
+                        Sale del agente de cada llamada (o de la campaña, si no tiene agente). DE y Dinero Express cuentan como Dinero Plus; PL, como Préstamo Personal.
+                      </p>
+                    </div>
+                  )}
                   <div>
                     <span className="block text-sm font-medium text-gray-700 mb-2">Agentes</span>
                     <MultiSelectFilter
@@ -3769,18 +3824,20 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                     />
                   </div>
                   <div>
-                    <label htmlFor="export-status" className="block text-sm font-medium text-gray-700 mb-2">Estado de la llamada</label>
-                    <select
-                      id="export-status"
+                    <span className="block text-sm font-medium text-gray-700 mb-2">Estado de la llamada</span>
+                    <SelectFilter
+                      ariaLabel="Estado de la llamada"
+                      options={[
+                        { value: '', label: 'Todas (efectivas y fallidas)' },
+                        { value: 'efectiva', label: 'Solo efectivas' },
+                        { value: 'fallida', label: 'Solo fallidas' },
+                      ]}
                       value={exportStatus ?? ''}
-                      onChange={(e) => setExportStatus(e.target.value || null)}
-                      className="w-full h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700"
+                      defaultValue=""
+                      onChange={(v) => setExportStatus(v || null)}
+                      icon={<CheckCircle className="h-4 w-4" />}
                       disabled={exportLoading}
-                    >
-                      <option value="">Todas (efectivas y fallidas)</option>
-                      <option value="efectiva">Solo efectivas</option>
-                      <option value="fallida">Solo fallidas</option>
-                    </select>
+                    />
                   </div>
                 </div>
                 {exportExtraFilters.length > 0 && (
@@ -3808,6 +3865,36 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                   <p className="text-xs text-gray-500 mt-3">
                     Con miles de llamadas puede tardar hasta un minuto y medio: el análisis de cada llamada se consulta al proveedor al exportar.
                   </p>
+                </div>
+              )}
+
+              {exportFormat === 'reporte' && (
+                <div>
+                  <h4 className="text-md font-medium text-gray-800 mb-3">Archivo</h4>
+                  <label htmlFor="report-one-sheet" className="flex items-start gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      id="report-one-sheet"
+                      checked={reportFields.oneSheet}
+                      onChange={(e) => setReportFields({ ...reportFields, oneSheet: e.target.checked })}
+                      className="mt-0.5 rounded bg-white border-slate-300 text-blue-600 focus:ring-blue-500"
+                      disabled={exportLoading}
+                    />
+                    <span>
+                      <span className="block text-sm text-gray-700">Todas las campañas en una sola hoja</span>
+                      <span className="block text-xs text-slate-500">
+                        {reportFields.oneSheet
+                          ? 'Una hoja "Llamadas" con todas; la columna "Nombre Campaña" dice de cuál es cada una.'
+                          : 'Una hoja por campaña.'}
+                      </span>
+                    </span>
+                  </label>
+                  {!exportNeedsRange && reportProducts?.total !== undefined && !reportProductsError && (
+                    <p className={`mt-3 text-sm text-slate-700 ${reportProductsLoading ? 'opacity-60' : ''}`}>
+                      El Excel va a tener <span className="font-semibold">{reportProducts.total.toLocaleString('es-ES')}</span>{' '}
+                      {reportProducts.total === 1 ? 'fila' : 'filas'}, una por llamada.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -4030,13 +4117,14 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                   setExportEndTime('');
                   setExportAgentIds([]);
                   setExportCampaignIds([]);
+                  setExportVerticals([]);
                   setExportStatus(null);
                   setExportTimezone(LOCAL_ZONE);
                   setExportError(null);
                   setIncludeDynamicVariables(true);
                   setIncludePostCallAnalysis(true);
                   // Columnas del reporte: las del original (bot, vertical y código quedan)
-                  setReportFields({ ...reportFields, columns: DEFAULT_REPORT_COLUMNS, extra: [] });
+                  setReportFields({ ...reportFields, columns: DEFAULT_REPORT_COLUMNS, extra: [], oneSheet: true });
                   setExtraColumnDraft('');
                   // Resetear columnas a valores por defecto
                   setExportColumns({
