@@ -75,7 +75,8 @@ export function ReportProductFields({
                   key={field}
                   aria-label={`${title} de ${r.label}`}
                   value={r[field]}
-                  placeholder={placeholder}
+                  // Sin vertical escrita, sale la deducida del agente o la campaña.
+                  placeholder={field === 'vertical' && r.vertical_auto ? `${r.vertical_auto} (automática)` : placeholder}
                   list={listId(field)}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(r.key, field, e.target.value)}
                   className={`border-slate-300 bg-white text-slate-700 placeholder:text-slate-400 focus-visible:ring-blue-500 ${empty && field === 'bot' ? 'border-amber-400' : ''}`}

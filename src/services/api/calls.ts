@@ -578,9 +578,15 @@ export interface ReportProduct extends ReportProductFields {
   calls: number;
   agents: string[];
   saved: boolean;
+  /** Vertical deducida del agente o la campaña: la de la columna si no se escribe ninguna. */
+  vertical_auto?: string;
 }
 export interface ReportProductsResponse {
   products: ReportProduct[];
+  /** Filas que va a tener el Excel con estos filtros (una por llamada). Falta con un backend viejo. */
+  total?: number;
+  /** Llamadas por vertical con el resto de los filtros (sin el de vertical). */
+  verticals?: { name: string; calls: number }[];
   suggestions: { bot: string[]; vertical: string[]; message: string[] };
   /** false: falta la tabla en la base; se usa lo escrito pero no queda guardado. */
   storage: boolean;
