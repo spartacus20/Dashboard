@@ -2,6 +2,12 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { Button } from '../components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { RefreshCw, Filter, Search, X, Phone, User, Calendar, Clock, FileText, ChevronDown, ChevronUp, Play, Pause, Download } from 'lucide-react';
+import { Skeleton } from '../components/ui/skeleton';
+import {
+  RecoveriesDonutSkeleton,
+  RecoveriesListSkeleton,
+  RecoveriesMetricRowsSkeleton,
+} from '../components/skeletons/sections/RecoveriesSectionSkeleton';
 import { useCallsContext } from '../context/CallsContext';
 import {
   getRecoveryCountsByAnalisisCodigo,
@@ -52,8 +58,9 @@ export function Recoveries({ onNavigate: _onNavigate }: RecoveriesProps) {
   const [counts, setCounts] = useState<{ analisis_codigo: string; total: number }[]>([]);
   const [countsFromList, setCountsFromList] = useState<{ analisis_codigo: string; total: number }[]>([]);
   const [llamadas, setLlamadas] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loadingTable, setLoadingTable] = useState(false);
+  // Arranca cargando: la carga se dispara al montar; si arrancara en false se vería un instante el estado vacío.
+  const [loading, setLoading] = useState(true);
+  const [loadingTable, setLoadingTable] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [showAllMetrics, setShowAllMetrics] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
@@ -624,9 +631,7 @@ export function Recoveries({ onNavigate: _onNavigate }: RecoveriesProps) {
               </div>
             </div>
             {loading ? (
-              <div className="flex justify-center items-center h-[320px]">
-                <RefreshCw className="animate-spin h-10 w-10 text-[#0a2a5a]" />
-              </div>
+              <RecoveriesDonutSkeleton />
             ) : countsToShow.length === 0 ? (
               <div className="flex justify-center items-center h-[320px] text-slate-500">
                 No hay datos para el período seleccionado
@@ -733,6 +738,7 @@ export function Recoveries({ onNavigate: _onNavigate }: RecoveriesProps) {
                     </div>
                   );
                 })}
+                {loading && countsToShow.length === 0 && <RecoveriesMetricRowsSkeleton />}
                 {countsToShow.length === 0 && !loading && (
                   <div className="p-4 rounded-xl bg-slate-100 border border-slate-200 text-center text-slate-500">
                     Sin registros
@@ -762,7 +768,7 @@ export function Recoveries({ onNavigate: _onNavigate }: RecoveriesProps) {
               <div className="mt-8 pt-6 border-t border-slate-200">
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 font-medium">Total Registros</span>
-                  <span className="text-2xl font-black text-[#0a2a5a]">{totalRegistros.toLocaleString()}</span>
+                  <span className="text-2xl font-black text-[#0a2a5a]">{loading ? <Skeleton className="inline-block h-7 w-16 align-middle" /> : totalRegistros.toLocaleString()}</span>
                 </div>
               </div>
             </div>
@@ -828,9 +834,7 @@ export function Recoveries({ onNavigate: _onNavigate }: RecoveriesProps) {
             </div>
           )}
           {loadingTable ? (
-            <div className="flex justify-center items-center py-16">
-              <RefreshCw className="animate-spin h-8 w-8 text-[#0a2a5a]" />
-            </div>
+            <RecoveriesListSkeleton />
           ) : filteredLlamadas.length === 0 ? (
             <div className="text-center py-16 text-slate-500">
               <Phone className="w-14 h-14 mx-auto mb-3 text-slate-300" />

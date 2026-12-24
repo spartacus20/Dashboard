@@ -1,5 +1,6 @@
 import React from 'react';
 import type { RetellCall } from '../../types';
+import { SkeletonTableRows } from '../ui/skeleton';
 
 interface CallsTableContentProps {
   calls: RetellCall[];
@@ -39,13 +40,7 @@ export function CallsTableContent({
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-200">
-          {loading && (
-            <tr>
-              <td colSpan={5} className="px-6 py-4 text-center text-slate-500">
-                Cargando llamadas...
-              </td>
-            </tr>
-          )}
+          {loading && <SkeletonTableRows rows={6} cols={5} cellClassName="px-6 py-4" />}
           {error && (
             <tr>
               <td colSpan={5} className="px-6 py-4 text-center text-red-600">

@@ -22,6 +22,8 @@ import {
   X,
   Filter,
 } from "lucide-react";
+import { Skeleton } from "../components/ui/skeleton";
+import { CallbackCardSkeleton } from "../components/skeletons/sections/CallbacksSectionSkeleton";
 
 interface CallbacksProps {
   onNavigate: (page: string) => void;
@@ -31,7 +33,8 @@ export function Callbacks({}: CallbacksProps) {
   const { clientId } = useCallsContext();
   const [callbacks, setCallbacks] = useState<Callback[]>([]);
   const [filteredCallbacks, setFilteredCallbacks] = useState<Callback[]>([]);
-  const [loading, setLoading] = useState(false);
+  // Arranca cargando: la carga se dispara al montar; si arrancara en false se vería un instante "No hay callbacks".
+  const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -59,6 +62,7 @@ export function Callbacks({}: CallbacksProps) {
   const loadCallbacks = async () => {
     if (!clientId) {
       setError("Client ID no disponible");
+      setLoading(false);
       return;
     }
 
@@ -429,6 +433,7 @@ export function Callbacks({}: CallbacksProps) {
         {/* Información de la lista */}
         <div className="mb-6">
           <p className="text-slate-600">
+            {loading ? <Skeleton className="h-4 w-56 my-1" /> : <>
             {filteredCallbacks.length} de {callbacks.length} callbacks cargados
             {totalCallbacks > 0 && (
               <span className="text-slate-500 ml-1">
@@ -443,6 +448,7 @@ export function Callbacks({}: CallbacksProps) {
                 (filtrados)
               </span>
             )}
+            </>}
           </p>
 
           {/* Mostrar filtros activos */}
@@ -531,9 +537,10 @@ export function Callbacks({}: CallbacksProps) {
 
         {/* Loading state */}
         {loading && (
-          <div className="flex items-center justify-center py-12">
-            <RefreshCw className="animate-spin w-8 h-8 text-blue-600 mr-3" />
-            <span className="text-slate-600">Cargando callbacks...</span>
+          <div className="space-y-4" aria-busy="true" aria-label="Cargando">
+            {Array.from({ length: 4 }, (_, i) => (
+              <CallbackCardSkeleton key={i} />
+            ))}
           </div>
         )}
 

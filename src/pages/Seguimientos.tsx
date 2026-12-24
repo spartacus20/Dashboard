@@ -22,6 +22,8 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useCallsContext } from '../context/CallsContext';
+import { Skeleton, SkeletonTableRows } from '../components/ui/skeleton';
+import { SeguimientosCampaignsSkeleton } from '../components/skeletons/sections/SeguimientosSectionSkeleton';
 import { isAdmin, canAccessSeguimientos } from '../lib/supabase';
 import { BASE_URL } from '../services/api/config';
 import {
@@ -102,14 +104,16 @@ export function Seguimientos({ onNavigate: _onNavigate }: SeguimientosProps) {
   const [statusFilter, setStatusFilter] = useState('');
   const [fechaInicio, setFechaInicio] = useState('');
   const [fechaFin, setFechaFin] = useState('');
-  const [loadingRecords, setLoadingRecords] = useState(false);
+  // Arranca cargando lo que se ve primero (grilla de campañas o registros): la carga se dispara al
+  // montar; si arrancara en false se vería un instante "No hay campañas" / "No hay registros".
+  const [loadingRecords, setLoadingRecords] = useState(!isCampaignMode);
   const [errorRecords, setErrorRecords] = useState('');
 
   // — Campaign state (solo cuando isCampaignMode) —
   // undefined = mostrando grid de campañas | null = registros sin campaña | string = campaña específica
   const [campaigns, setCampaigns] = useState<CampaignSummary[]>([]);
   const [selectedBatchId, setSelectedBatchId] = useState<string | null | undefined>(undefined);
-  const [loadingCampaigns, setLoadingCampaigns] = useState(false);
+  const [loadingCampaigns, setLoadingCampaigns] = useState(isCampaignMode);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date | null>(null);
 
   // — Config state —
@@ -427,10 +431,7 @@ export function Seguimientos({ onNavigate: _onNavigate }: SeguimientosProps) {
           {isCampaignMode && selectedBatchId === undefined && (
             <>
               {loadingCampaigns ? (
-                <div className="flex items-center justify-center py-16 text-gray-400 text-sm">
-                  <RefreshCw className="w-5 h-5 animate-spin mr-2" />
-                  Cargando campañas…
-                </div>
+                <SeguimientosCampaignsSkeleton />
               ) : campaigns.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-gray-400">
                   <LayoutGrid className="w-10 h-10 mb-3 opacity-30" />
@@ -630,9 +631,21 @@ export function Seguimientos({ onNavigate: _onNavigate }: SeguimientosProps) {
               {/* Tabla */}
               <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
                 {loadingRecords ? (
-                  <div className="flex items-center justify-center py-16 text-gray-400 text-sm">
-                    <RefreshCw className="w-5 h-5 animate-spin mr-2" />
-                    Cargando…
+                  <div className="overflow-x-auto" aria-busy="true" aria-label="Cargando">
+                    <table className="w-full text-sm">
+                      <thead className="bg-gray-50 border-b border-gray-200">
+                        <tr>
+                          {['Contacto', 'Teléfono', 'Intentos', 'Estado', 'Primera llamada', 'Última llamada'].map(h => (
+                            <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                              {h}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <SkeletonTableRows rows={8} cols={6} cellClassName="px-4 py-3.5" />
+                      </tbody>
+                    </table>
                   </div>
                 ) : records.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-16 text-gray-400">
@@ -724,8 +737,26 @@ export function Seguimientos({ onNavigate: _onNavigate }: SeguimientosProps) {
       {activeTab === 'configuracion' && (
         <div className="max-w-2xl space-y-6">
           {loadingConfig ? (
-            <div className="flex items-center gap-2 text-sm text-gray-400">
-              <RefreshCw className="w-4 h-4 animate-spin" /> Cargando configuración…
+            <div className="space-y-6" aria-busy="true" aria-label="Cargando">
+              {userIsAdmin && (
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-2">
+                  <Skeleton className="h-3 w-40 bg-blue-100" />
+                  <Skeleton className="h-9 w-full bg-blue-100" />
+                  <Skeleton className="h-3 w-2/3 bg-blue-100" />
+                </div>
+              )}
+              {Array.from({ length: userIsAdmin ? 2 : 1 }, (_, i) => (
+                <div key={i} className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm space-y-5">
+                  <Skeleton className="h-5 w-48" />
+                  {Array.from({ length: 2 }, (_, j) => (
+                    <div key={j} className="space-y-2">
+                      <Skeleton className="h-4 w-40" />
+                      <Skeleton className="h-9 w-full" />
+                      <Skeleton className="h-3 w-1/2" />
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
           ) : (
             <>

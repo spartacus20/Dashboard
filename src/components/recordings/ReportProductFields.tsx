@@ -88,7 +88,7 @@ export function ReportProductFields({
         })}
         {missing > 0 && (
           <p className="text-xs text-amber-700">
-            {missing === 1 ? 'Un producto sale' : `${missing} productos salen`} sin nombre del bot. Se puede exportar igual.
+            {missing === 1 ? 'Un producto no tiene' : `${missing} productos no tienen`} nombre del bot: en esa columna va el nombre del agente de cada llamada.
           </p>
         )}
       </div>

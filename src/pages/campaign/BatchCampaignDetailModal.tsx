@@ -4,6 +4,7 @@ import {
   BatchCampaign, BatchCampaignTask, BatchTasksBreakdown, BatchWorkspace, SYSTEM_ERROR_REASON,
   UnansweredTaskRow, fetchBatchCampaignTasks, fetchBatchTasksBreakdown, fetchUnansweredTasks,
 } from '../../services/api/batchCampaigns';
+import { Skeleton, SkeletonTableRows } from '../../components/ui/skeleton';
 
 // Detalle de una "campaña programada" (servicio propio de lotes): estado de las
 // llamadas, reintentos, ventana horaria y descarga de las no atendidas.
@@ -354,8 +355,48 @@ export function BatchCampaignDetailModal({ clientId, campaign, statusLabel, work
           </div>
 
           {!breakdown ? (
-            <div className="p-8 text-center text-slate-500 flex items-center justify-center gap-2">
-              <Loader2 className="w-5 h-5 animate-spin" /> Cargando detalle...
+            <div className="space-y-5" aria-busy="true" aria-label="Cargando">
+              <div className="flex justify-end">
+                <Skeleton className="h-8 w-44 rounded-lg" />
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {Array.from({ length: 4 }, (_, i) => (
+                  <div key={i} className="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-2">
+                    <Skeleton className="h-6 w-10" />
+                    <Skeleton className="h-3 w-20" />
+                  </div>
+                ))}
+              </div>
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-44" />
+                {Array.from({ length: 3 }, (_, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <Skeleton className="w-2 h-2 rounded-full shrink-0" />
+                    <Skeleton className={`h-3.5 ${i % 2 ? 'w-1/3' : 'w-1/2'}`} />
+                    <Skeleton className="ml-auto h-3.5 w-8" />
+                  </div>
+                ))}
+              </div>
+              <div>
+                <Skeleton className="h-4 w-40 mb-2" />
+                <div className="border border-slate-200 rounded-lg overflow-hidden">
+                  <table className="w-full text-xs">
+                    <thead className="bg-slate-50">
+                      <tr className="text-left text-slate-500 border-b border-slate-200">
+                        <th className="px-3 py-2 font-medium">Número</th>
+                        <th className="px-3 py-2 font-medium">Estado</th>
+                        <th className="px-3 py-2 font-medium">Resultado</th>
+                        <th className="px-3 py-2 font-medium text-center">Intentos</th>
+                        <th className="px-3 py-2 font-medium text-right">Duración</th>
+                        <th className="px-3 py-2 font-medium text-right">Hora</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <SkeletonTableRows rows={5} cols={6} cellClassName="px-3 py-2.5" />
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           ) : (
             <>

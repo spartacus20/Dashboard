@@ -5,6 +5,8 @@ import { useCallsContext } from '../context/CallsContext';
 import { useDashboardRoute, navigateDashboard } from '../lib/dashboardRoute';
 import { AlertCircle, ClipboardList, Pencil, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { Button } from '../components/ui/button';
+import { Skeleton } from '../components/ui/skeleton';
+import { TicketsListSkeleton } from '../components/skeletons/sections/TicketsSectionSkeleton';
 
 interface TicketsProps {
   onNavigate: (page: string) => void;
@@ -13,7 +15,8 @@ interface TicketsProps {
 export function Tickets({ onNavigate: _onNavigate }: TicketsProps) {
   const { clientId } = useCallsContext();
   const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [loading, setLoading] = useState(false);
+  // Arranca cargando: la carga se dispara al montar; si arrancara en false se vería un instante el estado vacío.
+  const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [deleteConfirmTicket, setDeleteConfirmTicket] = useState<Ticket | null>(null);
@@ -251,12 +254,12 @@ export function Tickets({ onNavigate: _onNavigate }: TicketsProps) {
         <div className="p-6 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-blue-50">
           <h3 className="text-lg font-semibold text-slate-800 flex items-center gap-2">
             <ClipboardList className="w-5 h-5 text-[#7f19e6]" />
-            Tus tickets ({tickets.length})
+            Tus tickets ({loading ? <Skeleton className="inline-block h-4 w-6 align-middle" /> : tickets.length})
           </h3>
         </div>
         <div className="p-6 space-y-4">
           {loading ? (
-            <div className="text-slate-600">Cargando tickets...</div>
+            <TicketsListSkeleton />
           ) : tickets.length === 0 ? (
             <div className="text-slate-500 text-center py-8">
               No hay tickets cargados todavÃ­a.

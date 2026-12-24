@@ -6,6 +6,7 @@ import {
   RefreshCw, Download,
 } from 'lucide-react';
 import { Card, CardContent } from '../components/ui/card';
+import { PresupuestoCardsSkeleton, PresupuestoTableSkeleton } from '../components/skeletons/sections/PresupuestoSectionSkeleton';
 import { EXCHANGE_RATE_FALLBACK, EXCHANGE_RATE_TIMEOUT_MS } from '../lib/constants';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -537,7 +538,9 @@ export function Presupuesto({ onNavigate: _onNavigate }: PresupuestoProps) {
       )}
 
       {/* ── Summary cards ──────────────────────────────────────────────────── */}
-      {!loading && (
+      {loading ? (
+        <PresupuestoCardsSkeleton hidden={hiddenCards} />
+      ) : (
         <>
           {hiddenCards.size > 0 && (
             <div className="flex justify-end">
@@ -578,9 +581,7 @@ export function Presupuesto({ onNavigate: _onNavigate }: PresupuestoProps) {
 
       {/* ── Table ──────────────────────────────────────────────────────────── */}
       {loading ? (
-        <div className="flex items-center justify-center py-32 text-gray-400">
-          <Loader2 className="w-6 h-6 animate-spin mr-2" /><span className="text-sm">Cargando datos…</span>
-        </div>
+        <PresupuestoTableSkeleton hidden={hiddenColumns} />
       ) : (
         <>
           {hiddenColumns.size > 0 && (

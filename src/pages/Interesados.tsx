@@ -32,6 +32,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
+import { Skeleton } from '../components/ui/skeleton';
+import { InteresadosListSkeleton } from '../components/skeletons/sections/InteresadosSectionSkeleton';
 import { useCallsContext } from '../context/CallsContext';
 import { listInteresadosCalls, getInteresadosMotivos, type InteresadosCualificacion } from '../services/api/calls';
 import { getAudioUrl } from '../api';
@@ -265,7 +267,8 @@ export function Interesados({ onNavigate: _onNavigate }: InteresadosProps) {
   }, []);
 
   const [llamadas, setLlamadas] = useState<Llamada[]>([]);
-  const [loading, setLoading] = useState(false);
+  // Arranca cargando: la carga se dispara al montar; si arrancara en false se vería un instante el estado vacío.
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [datePreset, setDatePreset] = useState<DatePreset>('today');
@@ -698,22 +701,22 @@ export function Interesados({ onNavigate: _onNavigate }: InteresadosProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
         <div className="bg-white rounded-2xl border-l-4 border-l-blue-500 border border-slate-200 shadow-sm p-5">
           <p className="text-sm font-semibold text-slate-600 mb-2">Agendas</p>
-          <p className="text-2xl font-bold text-blue-600">{loading ? '—' : totalConAgenda.toLocaleString()}</p>
+          {loading ? <Skeleton className="h-8 w-16" /> : <p className="text-2xl font-bold text-blue-600">{totalConAgenda.toLocaleString()}</p>}
           <p className="text-sm text-slate-400 mt-1">Solicitud expresa del contacto</p>
         </div>
         <div className="bg-white rounded-2xl border-l-4 border-l-emerald-500 border border-slate-200 shadow-sm p-5">
           <p className="text-sm font-semibold text-slate-600 mb-2">Cualificados</p>
-          <p className="text-2xl font-bold text-emerald-600">{loading ? '—' : totalCualificados.toLocaleString()}</p>
+          {loading ? <Skeleton className="h-8 w-16" /> : <p className="text-2xl font-bold text-emerald-600">{totalCualificados.toLocaleString()}</p>}
           <p className="text-sm text-slate-400 mt-1">Listos para agendar</p>
         </div>
         <div className="bg-white rounded-2xl border-l-4 border-l-orange-500 border border-slate-200 shadow-sm p-5">
           <p className="text-sm font-semibold text-slate-600 mb-2">No cualificados</p>
-          <p className="text-2xl font-bold text-orange-500">{loading ? '—' : totalNoCualificados.toLocaleString()}</p>
+          {loading ? <Skeleton className="h-8 w-16" /> : <p className="text-2xl font-bold text-orange-500">{totalNoCualificados.toLocaleString()}</p>}
           <p className="text-sm text-slate-400 mt-1">Con motivo de descarte</p>
         </div>
         <div className="bg-white rounded-2xl border-l-4 border-l-slate-400 border border-slate-200 shadow-sm p-5">
           <p className="text-sm font-semibold text-slate-600 mb-2">No llamar</p>
-          <p className="text-2xl font-bold text-slate-500">{loading ? '—' : totalNoLlamar.toLocaleString()}</p>
+          {loading ? <Skeleton className="h-8 w-16" /> : <p className="text-2xl font-bold text-slate-500">{totalNoLlamar.toLocaleString()}</p>}
           <p className="text-sm text-slate-400 mt-1">Clientes que no quieren recibir llamadas</p>
         </div>
       </div>
@@ -977,9 +980,7 @@ export function Interesados({ onNavigate: _onNavigate }: InteresadosProps) {
 
           {/* Loading */}
           {loading ? (
-            <div className="flex justify-center items-center py-20">
-              <RefreshCw className="animate-spin h-8 w-8 text-blue-500" />
-            </div>
+            <InteresadosListSkeleton />
           ) : listIsEmpty ? (
             <div className="text-center py-20 text-slate-500">
               <Phone className="w-14 h-14 mx-auto mb-3 text-slate-300" />

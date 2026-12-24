@@ -13,6 +13,7 @@ import {
 } from '../api';
 import { FacturacionChart } from '../components/dashboard/FacturacionChart';
 import { ROIChart } from '../components/dashboard/ROIChart';
+import { VentasSectionSkeleton } from '../components/skeletons/sections/VentasSectionSkeleton';
 import { getMadridMidnight, formatMadridDateYYYYMMDD, getPeriodRange } from '../lib/dateUtils';
 import { getUserTimezone } from '../lib/supabase';
 
@@ -246,16 +247,7 @@ export function Ventas({ }: VentasProps) {
   }, []);
 
   if (loading) {
-    return (
-      <div className="p-8">
-        <div className="flex items-center justify-center h-64">
-          <div className="flex items-center gap-2">
-            <RefreshCw className="w-5 h-5 animate-spin text-blue-600" />
-            <span className="text-slate-600">Cargando métricas de ventas...</span>
-          </div>
-        </div>
-      </div>
-    );
+    return <VentasSectionSkeleton />;
   }
 
   if (error) {

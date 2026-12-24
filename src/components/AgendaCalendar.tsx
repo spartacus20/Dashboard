@@ -1,7 +1,61 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Agenda } from '../types';
-import { Calendar, ChevronLeft, ChevronRight, Filter, X, RefreshCw, BarChart3 } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Filter, X, BarChart3 } from 'lucide-react';
 import { DayAgendasModal } from './DayAgendasModal';
+import { Skeleton } from './ui/skeleton';
+
+const WEEK_DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+
+/** Calendario entero en skeleton (encabezado, grilla de 6 semanas y leyenda), mientras cargan las agendas. */
+export function AgendaCalendarSkeleton() {
+  return (
+    <div className="bg-white rounded-lg shadow-lg border border-slate-200" aria-busy="true" aria-label="Cargando">
+      <div className="p-6 border-b border-slate-200 space-y-3">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <Skeleton className="h-6 w-40" />
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-9 w-9 rounded-lg" />
+              <Skeleton className="h-7 w-12 rounded-lg" />
+              <Skeleton className="h-9 w-9 rounded-lg" />
+            </div>
+            <Skeleton className="h-10 w-64 rounded-lg" />
+          </div>
+          <Skeleton className="h-10 w-40 rounded-lg" />
+        </div>
+        <Skeleton className="h-4 w-32" />
+      </div>
+      <div className="p-6">
+        <div className="grid grid-cols-7 gap-1 mb-4">
+          {WEEK_DAYS.map(day => (
+            <div key={day} className="text-center text-sm font-medium text-slate-500 py-2">
+              {day}
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-1">
+          {Array.from({ length: 42 }, (_, i) => (
+            <div key={i} className="h-24 border border-slate-200 rounded-lg p-1 bg-white space-y-1.5">
+              <Skeleton className="h-3 w-4" />
+              {i % 3 !== 2 && <Skeleton className="h-4 w-full rounded" />}
+              {i % 4 === 0 && <Skeleton className="h-4 w-3/4 rounded" />}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="p-4 border-t border-slate-200 bg-slate-50">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            {[0, 1, 2, 3].map(i => (
+              <Skeleton key={i} className="h-3.5 w-20" />
+            ))}
+          </div>
+          <Skeleton className="h-3 w-56" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 interface AgendaCalendarProps {
   agendas: Agenda[];
@@ -335,10 +389,7 @@ export function AgendaCalendar({ agendas, onAgendaClick, onLoadMonthAgendas, cac
         {/* Información del filtro */}
         <div className="mt-3 text-sm text-slate-600">
           {loadingAllAgendas ? (
-            <span className="flex items-center">
-              <RefreshCw className="w-4 h-4 animate-spin mr-2" />
-              Cargando todas las agendas...
-            </span>
+            <Skeleton className="h-4 w-32" aria-busy="true" aria-label="Cargando" />
           ) : (
             <>
               {filteredAgendas.length} agenda{filteredAgendas.length !== 1 ? 's' : ''} {selectedType === 'all' ? 'totales' : 'filtradas'}
@@ -357,7 +408,7 @@ export function AgendaCalendar({ agendas, onAgendaClick, onLoadMonthAgendas, cac
         <div className="p-6">
           {/* Días de la semana */}
           <div className="grid grid-cols-7 gap-1 mb-4">
-            {['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'].map(day => (
+            {WEEK_DAYS.map(day => (
               <div key={day} className="text-center text-sm font-medium text-slate-500 py-2">
                 {day}
               </div>
@@ -389,6 +440,12 @@ export function AgendaCalendar({ agendas, onAgendaClick, onLoadMonthAgendas, cac
                   </div>
 
                   {/* Agendas del día */}
+                  {loadingAllAgendas ? (
+                    <div className="space-y-1">
+                      {isCurrentMonth && index % 3 !== 2 && <Skeleton className="h-4 w-full rounded" />}
+                      {isCurrentMonth && index % 4 === 0 && <Skeleton className="h-4 w-3/4 rounded" />}
+                    </div>
+                  ) : (
                   <div className="space-y-1">
                     {dayAgendas.slice(0, 2).map((agenda, agendaIndex) => {
                       const titleDate =
@@ -416,6 +473,7 @@ export function AgendaCalendar({ agendas, onAgendaClick, onLoadMonthAgendas, cac
                       </div>
                     )}
                   </div>
+                  )}
                 </div>
               );
             })}
@@ -427,7 +485,19 @@ export function AgendaCalendar({ agendas, onAgendaClick, onLoadMonthAgendas, cac
       {viewMode === 'bars' && (
         <div className="p-6">
           <div className="flex items-end gap-1 overflow-x-auto pb-2" style={{ minHeight: '220px' }}>
-            {barData.map(({ day, date, solar, batteries, others, total }) => {
+            {loadingAllAgendas ? barData.map(({ day }) => (
+              <div
+                key={day}
+                className="flex flex-col items-center flex-shrink-0"
+                style={{ width: 'calc((100% - 30px) / 31)', minWidth: '22px' }}
+              >
+                <div className="h-4 mb-1" />
+                <div className="w-full flex flex-col justify-end" style={{ height: '160px' }}>
+                  <Skeleton className="w-full rounded-b-none rounded-t" style={{ height: `${30 + ((day * 37) % 110)}px` }} />
+                </div>
+                <Skeleton className="h-2.5 w-3 mt-1" />
+              </div>
+            )) : barData.map(({ day, date, solar, batteries, others, total }) => {
               const BAR_MAX_H = 160;
               const barH = total > 0 ? Math.max(Math.round((total / maxBarCount) * BAR_MAX_H), 6) : 0;
               const solarH = total > 0 ? Math.round((solar / total) * barH) : 0;

@@ -19,6 +19,8 @@ import { Button } from "../components/ui/button";
 import { BuyCreditsModal } from "../components/credits/BuyCreditsModal";
 import { AutoRechargeCard } from "../components/credits/AutoRechargeCard";
 import { InvoicesHistory } from "../components/credits/InvoicesHistory";
+import { Skeleton } from "../components/ui/skeleton";
+import { CreditosSectionSkeleton } from "../components/skeletons/sections/CreditosSectionSkeleton";
 
 const RANGES: { id: CreditsUsageRange; label: string }[] = [
   { id: "today", label: "Hoy" },
@@ -50,6 +52,23 @@ function StatCard({ icon, title, badge, children, hint }: { icon: React.ReactNod
       <div className="mt-3">{children}</div>
       {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
     </div>
+  );
+}
+
+// Barras de "Distribución del consumo por tipo" mientras carga el consumo.
+function UsageBarsSkeleton() {
+  return (
+    <>
+      {Array.from({ length: 3 }, (_, i) => (
+        <div key={i} className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <Skeleton className="h-3.5 w-28" />
+            <Skeleton className="h-3.5 w-44" />
+          </div>
+          <Skeleton className="h-2.5 rounded-full" />
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -130,7 +149,7 @@ export function Creditos() {
   }, [clientId, handlePurchased]);
 
   if (loading && !credits) {
-    return <div className="p-8 text-sm text-slate-500">Cargando créditos…</div>;
+    return <CreditosSectionSkeleton />;
   }
   if (!credits || !clientId) {
     return (
@@ -259,10 +278,13 @@ export function Creditos() {
             <Zap className="h-5 w-5 text-orange-500" />
             Distribución del consumo por tipo
           </h3>
-          <p className="text-sm text-slate-500">
-            {usage ? `${formatCredits(usage.used_credits)} créditos en el periodo seleccionado` : "Cargando…"}
-          </p>
+          {usage ? (
+            <p className="text-sm text-slate-500">{`${formatCredits(usage.used_credits)} créditos en el periodo seleccionado`}</p>
+          ) : (
+            <Skeleton className="mt-1 h-3.5 w-56" />
+          )}
           <div className="mt-5 space-y-4">
+            {!usage && <UsageBarsSkeleton />}
             {usage && usage.by_type.length === 0 && <p className="text-sm text-slate-500">No hay consumo en este periodo.</p>}
             {usage?.by_type.map((t) => (
               <div key={t.type}>

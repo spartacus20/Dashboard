@@ -83,45 +83,10 @@ import { useCallsContext } from "../context/CallsContext";
 import { NO_CAMPAIGN, useCallCampaigns } from "../hooks/useCallCampaigns";
 import { CampaignFilter } from "../components/CampaignFilter";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Skeleton } from "../components/ui/skeleton";
+import { DashboardBodySkeleton } from "../components/skeletons/sections/DashboardSectionSkeleton";
 
 // Helpers de zona horaria (Europa/Madrid)
-// Componente para mostrar esqueletos de carga
-const DashboardSkeleton = () => {
-  return (
-    <div className="space-y-8">
-      {/* Skeleton para las tarjetas de estadísticas */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {[...Array(4)].map((_, index) => (
-          <Card key={index} className="animate-pulse">
-            <CardHeader className="pb-2">
-              <div className="h-4 bg-gray-800 rounded w-1/2 mb-2"></div>
-            </CardHeader>
-            <CardContent>
-              <div className="h-6 bg-gray-800 rounded w-1/3 mb-2"></div>
-              <div className="h-4 bg-gray-800 rounded w-1/4"></div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {/* Skeleton para los gráficos */}
-      <div className="grid gap-4 md:grid-cols-2">
-        {[...Array(2)].map((_, index) => (
-          <Card key={index} className="animate-pulse">
-            <CardHeader>
-              <div className="h-5 bg-gray-800 rounded w-1/3 mb-2"></div>
-              <div className="h-4 bg-gray-800 rounded w-1/2"></div>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[300px] bg-gray-800 rounded"></div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </div>
-  );
-};
-
 // Función para traducir razones de desconexión
 // Función para traducir tipos de vivienda
 // Función para traducir interés
@@ -2009,7 +1974,7 @@ export function Dashboard({
 
       {/* Solo mostramos el skeleton si está cargando Y no hay datos previos */}
       {loading && !dashboardData ? (
-        <DashboardSkeleton />
+        <DashboardBodySkeleton />
       ) : error ? (
         <div className="p-8 bg-red-50 rounded-xl border border-red-200">
           <p className="text-red-700">{error}</p>
@@ -2170,7 +2135,7 @@ export function Dashboard({
                       <>
                         <div className="text-2xl font-bold text-center text-green-600">
                           {whatsappMsgLoading ? (
-                            <span className="inline-block h-6 w-16 rounded bg-slate-100 animate-pulse" />
+                            <Skeleton className="inline-block h-6 w-16 align-middle" />
                           ) : (
                             whatsappMsgCount.toLocaleString()
                           )}
@@ -2633,8 +2598,17 @@ export function Dashboard({
               </CardHeader>
               <CardContent>
                 {launchRegionLoading ? (
-                  <div className="py-4 text-sm text-slate-500">
-                    Cargando métricas de lanzamiento por región...
+                  <div className="grid gap-4 md:grid-cols-3" aria-busy="true" aria-label="Cargando">
+                    {[0, 1, 2].map((i) => (
+                      <div
+                        key={i}
+                        className="bg-slate-50 rounded-lg border border-slate-200 p-4 flex flex-col items-center gap-2"
+                      >
+                        <Skeleton className="h-3.5 w-16" />
+                        <Skeleton className="h-7 w-20" />
+                        <Skeleton className="h-3 w-40" />
+                      </div>
+                    ))}
                   </div>
                 ) : launchRegionError ? (
                   <div className="py-4 text-sm text-red-600">
@@ -3080,8 +3054,8 @@ export function Dashboard({
                   </CardHeader>
                   <CardContent className="p-0 md:p-6">
                     {asistenciaLoading ? (
-                      <div className="py-4 text-sm text-slate-500">
-                        Cargando métricas de asistencia por hora...
+                      <div className="h-[300px] bg-white rounded-xl p-4 md:p-6" aria-busy="true" aria-label="Cargando">
+                        <Skeleton className="h-full w-full rounded-lg" />
                       </div>
                     ) : asistenciaError ? (
                       <div className="py-4 text-sm text-red-600">
@@ -3358,8 +3332,21 @@ export function Dashboard({
               </CardHeader>
               <CardContent className="p-0 md:p-6">
                 {motivosRechazoLoading ? (
-                  <div className="h-[300px] flex items-center justify-center text-slate-500 text-sm">
-                    Cargando motivos de rechazo...
+                  <div className="flex flex-col md:flex-row items-center gap-6 p-4 md:p-0" aria-busy="true" aria-label="Cargando">
+                    {/* Torta */}
+                    <div className="w-full md:w-1/2 h-[300px] flex items-center justify-center">
+                      <Skeleton className="h-56 w-56 rounded-full" />
+                    </div>
+                    {/* Lista de motivos */}
+                    <div className="w-full md:w-1/2 space-y-3">
+                      {[0, 1, 2, 3, 4].map((i) => (
+                        <div key={i} className="flex items-center gap-3">
+                          <Skeleton className="h-3 w-3 shrink-0 rounded-full" />
+                          <Skeleton className={`h-3.5 ${["w-2/3", "w-1/2", "w-3/5", "w-2/5", "w-1/2"][i]}`} />
+                          <Skeleton className="ml-auto h-3.5 w-10 shrink-0" />
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 ) : (
                   <div className="flex flex-col md:flex-row items-center gap-6 p-4 md:p-0">

@@ -13,6 +13,7 @@ import {
 import { useCredits } from '../hooks/useCredits';
 import { useBatchWorkspaces } from '../hooks/useBatchWorkspaces';
 import { CampaignHistory } from './campaign/CampaignHistory';
+import { CampaignPanelSkeleton } from '../components/skeletons/sections/CampaignSectionSkeleton';
 import { NewCampaignPicker } from './campaign/NewCampaignPicker';
 import { CallshiftNewCampaignModal } from './campaign/CallshiftNewCampaignModal';
 import { CreateBatchCampaignModal } from './campaign/CreateBatchCampaignModal';
@@ -67,6 +68,8 @@ export function Campaign({ onNavigate: _onNavigate }: CampaignProps) {
   const [callshiftModalAgent, setCallshiftModalAgent] = useState<string | null>(null);
   const [scheduledModalAgent, setScheduledModalAgent] = useState<{ workspaceId: string; agentId: string } | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+  // Campañas pausadas por créditos confirmadas con el historial (null = todavía no se sabe).
+  const [creditPaused, setCreditPaused] = useState<number | null>(null);
   const reloadHistory = () => setReloadNonce((n) => n + 1);
 
   useEffect(() => {
@@ -215,7 +218,7 @@ export function Campaign({ onNavigate: _onNavigate }: CampaignProps) {
         )}
       </div>
 
-      {credits && (credits.blocked || credits.paused_campaigns.length > 0) && (
+      {credits && (credits.blocked || (creditPaused ?? 0) > 0) && (
         <div
           className={`mb-6 flex items-start gap-2 rounded-lg border px-4 py-3 text-sm ${
             credits.blocked ? 'border-red-300 bg-red-50 text-red-800' : 'border-orange-200 bg-orange-50 text-orange-800'
@@ -225,14 +228,17 @@ export function Campaign({ onNavigate: _onNavigate }: CampaignProps) {
           <span>
             {credits.blocked
               ? 'Sin créditos: no se pueden lanzar llamadas y las campañas en curso se pausaron. Recargá desde la sección Créditos.'
-              : `Hay ${credits.paused_campaigns.length === 1 ? '1 campaña pausada' : `${credits.paused_campaigns.length} campañas pausadas`} por falta de créditos. Con la recarga automática activa se reanudan solas al volver a tener saldo; si no, reanudalas cuando quieras.`}
+              : `Hay ${creditPaused === 1 ? '1 campaña pausada' : `${creditPaused} campañas pausadas`} por falta de créditos. Con la recarga automática activa se reanudan solas al volver a tener saldo; si no, reanudalas cuando quieras.`}
           </span>
         </div>
       )}
 
-      {!clientId || !configured ? (
+      {(!clientId || !configured) && !callshiftChecked ? (
+        // Misma forma que el historial de campañas (encabezado, filtros y tarjetas).
+        <CampaignPanelSkeleton />
+      ) : !clientId || !configured ? (
         <div className="bg-white rounded-xl shadow-lg border border-slate-200 p-10 text-center text-slate-500">
-          {!callshiftChecked ? 'Cargando…' : 'Tu cuenta todavía no tiene las campañas configuradas. Contactá a soporte.'}
+          Tu cuenta todavía no tiene las campañas configuradas. Contactá a soporte.
         </div>
       ) : view === 'native-create' && nativeInitial ? (
         <BatchCallingTab
@@ -253,6 +259,7 @@ export function Campaign({ onNavigate: _onNavigate }: CampaignProps) {
           credits={creditsState}
           reloadNonce={reloadNonce}
           headerActions={newCampaignButton}
+          onCreditPausedChange={setCreditPaused}
         />
       )}
 

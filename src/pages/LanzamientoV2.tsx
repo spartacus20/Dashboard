@@ -24,6 +24,8 @@ import { authedFetch } from '../services/api/http';
 import { canAccessLanzamientoV2, getUserTimezone } from '../lib/supabase';
 import { getPeriodRange, formatMadridDateYYYYMMDD } from '../lib/dateUtils';
 import { EChart, ensureWorldMap, type EChartsOption } from '../components/charts/EChart';
+import { Skeleton } from '../components/ui/skeleton';
+import { LanzamientoV2BoardSkeleton } from '../components/skeletons/sections/LanzamientoV2SectionSkeleton';
 
 // ─── Tipos (mismos datos que la página Lanzamiento original) ──────────────────
 interface MetricByCountry {
@@ -124,7 +126,8 @@ const emptyHours = (): number[] => new Array(24).fill(0);
 const LanzamientoV2: React.FC = () => {
   const [metrics, setMetrics] = useState<LanzamientoMetrics | null>(null);
   const [linksUnique, setLinksUnique] = useState<number | null>(null);
-  const [loading, setLoading] = useState(false);
+  // Arranca cargando: la carga se dispara al montar; si arrancara en false se vería un instante el estado vacío.
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [timeRange, setTimeRange] = useState<'today' | 'custom'>('today');
   const [startDate, setStartDate] = useState('');
@@ -515,9 +518,7 @@ const LanzamientoV2: React.FC = () => {
 
         {/* Estados de carga / error */}
         {loading && !metrics ? (
-          <div style={{ ...card, padding: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, color: MUTED }}>
-            <RefreshCw size={18} className="animate-spin" /> Cargando métricas...
-          </div>
+          <LanzamientoV2BoardSkeleton />
         ) : error ? (
           <div style={{ ...card, padding: 40, textAlign: 'center' }}>
             <p style={{ color: RED, marginBottom: 16 }}>{error}</p>
@@ -565,9 +566,7 @@ const LanzamientoV2: React.FC = () => {
                 {worldReady ? (
                   <EChart option={mapOption} style={{ height: 380 }} />
                 ) : (
-                  <div style={{ height: 380, display: 'flex', alignItems: 'center', justifyContent: 'center', color: MUTED, fontSize: 13 }}>
-                    Cargando mapa mundial…
-                  </div>
+                  <Skeleton className="w-full mt-4 rounded-lg" style={{ height: 364 }} aria-busy="true" aria-label="Cargando" />
                 )}
               </div>
               <div style={{ flex: '1 1 320px', ...card, borderRadius: 18, padding: '20px 22px' }}>

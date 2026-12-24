@@ -11,6 +11,7 @@ import {
 } from "../services/api/mcpKeys";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import { SkeletonTableRows } from "./ui/skeleton";
 import { CopyField, McpConnectGuide } from "./McpConnectGuide";
 
 // Keys para conectar un agente de IA (Claude) con la cuenta, vía MCP.
@@ -283,9 +284,7 @@ export function McpKeysCard() {
 
         {/* Listado */}
         <div className="px-6 py-6">
-          {loading ? (
-            <p className="text-sm text-slate-500">Cargando keys...</p>
-          ) : keys.length === 0 ? (
+          {!loading && keys.length === 0 ? (
             <div className="text-center py-8">
               <Bot className="w-8 h-8 text-slate-300 mx-auto mb-2" />
               <p className="text-sm text-slate-500">Todavía no conectaste ningún agente.</p>
@@ -304,8 +303,10 @@ export function McpKeysCard() {
                     <th className="pb-2 font-medium sr-only">Acciones</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {keys.map((key) => {
+                <tbody className="divide-y divide-slate-100" aria-busy={loading}>
+                  {loading ? (
+                    <SkeletonTableRows rows={3} cols={7} cellClassName="py-3 pr-4" rowClassName="bg-white" />
+                  ) : keys.map((key) => {
                     const estado = estadoDe(key);
                     return (
                       <tr key={key.id}>

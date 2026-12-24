@@ -11,6 +11,22 @@ import { useCallsContext } from '../context/CallsContext';
 import { getUserData } from '../lib/supabase';
 import { PHONES_PAGE_SIZE as PHONES_PER_PAGE, DEFAULT_TERMINATION_URIS } from '../lib/constants';
 import { toast } from 'sonner';
+import { Skeleton, SkeletonTableRows } from '../components/ui/skeleton';
+import { PhoneListSkeleton } from '../components/skeletons/sections/PhonesSectionSkeleton';
+
+// Tres tarjetas (Total / Efectivas / Fallidas) mientras cargan los conteos del número.
+function StatsSkeleton() {
+  return (
+    <>
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="rounded-xl p-3 border border-slate-100 bg-slate-50 flex flex-col items-center gap-2" aria-busy="true" aria-label="Cargando">
+          <Skeleton className="h-6 w-14" />
+          <Skeleton className="h-3 w-12" />
+        </div>
+      ))}
+    </>
+  );
+}
 
 interface PhoneNumbersProps {
   onNavigate: (page: 'dashboard' | 'recordings' | 'phones') => void;
@@ -1070,7 +1086,14 @@ function EditPhoneModal({ phoneNumber, onClose, onSuccess }: EditPhoneModalProps
           <div>
             <p className={sectionClass}>Agentes</p>
             {loadingAgents ? (
-              <p className="text-sm text-slate-400">Cargando agentes...</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" aria-busy="true" aria-label="Cargando">
+                {[0, 1].map((i) => (
+                  <div key={i} className="space-y-2">
+                    <Skeleton className="h-3.5 w-1/3" />
+                    <Skeleton className="h-10 w-full rounded-lg" />
+                  </div>
+                ))}
+              </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -1414,7 +1437,9 @@ export function PhoneNumbers({ onNavigate: _onNavigate }: PhoneNumbersProps) {
   const [callshiftPhones, setCallshiftPhones] = useState<CallshiftPhone[]>([]);
   const [callshiftToEdit, setCallshiftToEdit] = useState<CallshiftPhone | null>(null);
   const [callshiftToCall, setCallshiftToCall] = useState<CallshiftPhone | null>(null);
-  const [localLoading, setLocalLoading] = useState(false);
+  // Arranca cargando: la carga se dispara al montar (o al llegar el clientId); si arrancara en
+  // false se vería un instante "No se encontraron números".
+  const [localLoading, setLocalLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
 
   // Nombres de workspaces indexados por workspace_index
@@ -1793,9 +1818,7 @@ export function PhoneNumbers({ onNavigate: _onNavigate }: PhoneNumbersProps) {
         <div className="p-6 space-y-6">
           {/* Estado de carga: no mostrar nada hasta que carguen números y conteos */}
           {loadingAll && (
-            <div className="p-6 text-center text-slate-600">
-              Cargando datos...
-            </div>
+            <PhoneListSkeleton />
           )}
           
           {/* No se encontraron resultados */}
@@ -2099,7 +2122,21 @@ export function PhoneNumbers({ onNavigate: _onNavigate }: PhoneNumbersProps) {
 
           <div className="border-t border-slate-100 pt-4">
             {loadingBlocked && blockedNumbers.length === 0 ? (
-              <p className="text-slate-600 text-sm">Cargando números bloqueados...</p>
+              <div className="overflow-x-auto" aria-busy="true" aria-label="Cargando">
+                <table className="min-w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-slate-500 border-b border-slate-100">
+                      <th className="py-2 pr-4">Número</th>
+                      <th className="py-2 pr-4">Nombre</th>
+                      <th className="py-2 pr-4">País</th>
+                      <th className="py-2 pr-4 text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <SkeletonTableRows rows={4} cols={4} cellClassName="py-2.5 pr-4" rowClassName="border-slate-50 bg-white" />
+                  </tbody>
+                </table>
+              </div>
             ) : blockedNumbers.length === 0 ? (
               <p className="text-slate-500 text-sm">
                 No hay números bloqueados todavía. Añade un número para bloquearlo.
@@ -2381,7 +2418,7 @@ export function PhoneNumbers({ onNavigate: _onNavigate }: PhoneNumbersProps) {
                     </div>
                   </>
                 ) : countsLoading ? (
-                  <div className="col-span-3 text-center py-3 text-sm text-slate-400 animate-pulse">Cargando estadísticas...</div>
+                  <StatsSkeleton />
                 ) : countsError ? (
                   <div className="col-span-3 text-center py-3">
                     <button
@@ -2393,7 +2430,7 @@ export function PhoneNumbers({ onNavigate: _onNavigate }: PhoneNumbersProps) {
                     </button>
                   </div>
                 ) : (
-                  <div className="col-span-3 text-center py-3 text-sm text-slate-400 animate-pulse">Cargando estadísticas...</div>
+                  <StatsSkeleton />
                 )}
               </div>
 

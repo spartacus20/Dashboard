@@ -12,13 +12,8 @@ import { ALL } from './FilterSelect';
 export type CampaignSource = 'callshift' | 'scheduled' | 'retell';
 export type Provider = 'callshift' | 'retell';
 
-// Decisión del 10/12/2026: en el selector y en el historial unificados se muestra
-// el proveedor de cada agente/campaña.
-export const PROVIDER_LABEL: Record<Provider, string> = { callshift: 'CallShift', retell: 'Retell' };
-export const PROVIDER_BADGE: Record<Provider, string> = {
-  callshift: 'bg-violet-100 text-violet-700',
-  retell: 'bg-sky-100 text-sky-700',
-};
+// El cliente no ve el proveedor (24/12/2026: se sacó el chip "CallShift"/"Retell" que se
+// mostraba acá desde el 10/12). Provider se usa solo para decidir el flujo.
 export const providerOf = (source: CampaignSource): Provider => (source === 'callshift' ? 'callshift' : 'retell');
 
 export type UnifiedStatus = 'in_progress' | 'scheduled' | 'paused' | 'failed' | 'draft' | 'completed' | 'cancelled';
@@ -142,6 +137,8 @@ function retellStatus(raw: string | null | undefined): UnifiedStatus {
     case 'sent':
     case 'completed':
       return 'completed';
+    // 'stopped': el lote se detuvo y no sigue (Retell no lo reanuda). Antes caía en "En curso".
+    case 'stopped':
     case 'cancelled':
     case 'canceled':
       return 'cancelled';
@@ -160,7 +157,7 @@ export function fromRetellBatch(b: RetellBatchWithWorkspace, workspaceName: stri
     source: 'retell',
     raw: b,
     key: `retell:${b.workspace_index}:${b.batch_call_id}`,
-    name: b.name || b.batch_call_id,
+    name: b.name || 'Lote sin nombre',
     status,
     agentId: null, // la lista de Retell no trae el agente: se pide al abrir el detalle
     agentName: null,

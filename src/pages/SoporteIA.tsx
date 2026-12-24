@@ -30,9 +30,9 @@ import {
   AlignLeft,
   ChevronLeft,
   ChevronRight,
-  Loader2,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { Skeleton, SkeletonTableRows } from '../components/ui/skeleton';
 import { useDashboardRoute, navigateDashboard } from '../lib/dashboardRoute';
 
 type SeccionSoporteIA = 'incidencias' | 'fichas';
@@ -593,25 +593,9 @@ export function SoporteIA({ onNavigate: _onNavigate }: SoporteIAProps) {
         <div
           className="relative w-full min-w-0 max-w-full overflow-x-auto [scrollbar-gutter:stable] min-h-[220px]"
         >
-          {loading && filas.length === 0 && (
-            <div
-              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white/80 backdrop-blur-[1px] animate-in fade-in duration-200"
-              aria-live="polite"
-              aria-busy="true"
-            >
-              <Loader2
-                className="h-8 w-8 text-slate-600 animate-spin"
-                strokeWidth={2}
-                aria-hidden
-              />
-              <p className="text-sm font-medium text-slate-700">Cargando datos…</p>
-            </div>
-          )}
           <table
-            className={cn(
-              'w-full min-w-0 table-fixed border-collapse text-left text-sm',
-              loading && filas.length === 0 && 'opacity-40 pointer-events-none',
-            )}
+            className="w-full min-w-0 table-fixed border-collapse text-left text-sm"
+            aria-busy={loading && filas.length === 0}
           >
             <colgroup>
               {columnas.map((col) => (
@@ -626,22 +610,24 @@ export function SoporteIA({ onNavigate: _onNavigate }: SoporteIAProps) {
                     className="bg-slate-700 border-b border-slate-600/80 px-2 py-2.5 font-semibold text-xs"
                     title={col.nombre}
                   >
-                    <span className="block truncate">{col.nombre}</span>
+                    {/* Mientras llegan los campos no hay nombres: barra, igual que el esqueleto de la sección */}
+                    {loading && !campoById.has(col.id) ? (
+                      <Skeleton className="h-4 w-3/4 bg-white/20" />
+                    ) : (
+                      <span className="block truncate">{col.nombre}</span>
+                    )}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {loading && filas.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={Math.max(1, columnas.length)}
-                    className="h-48 p-0 align-middle"
-                    aria-hidden
-                  >
-                    <span className="sr-only">Cargando datos</span>
-                  </td>
-                </tr>
+                <SkeletonTableRows
+                  rows={8}
+                  cols={columnas.length || 6}
+                  cellClassName="px-2 py-2.5 border-b border-gray-100"
+                  rowClassName="border-gray-200"
+                />
               ) : !loading && filas.length === 0 ? (
                 <tr>
                   <td

@@ -16,6 +16,8 @@ import { EXPORT_ZONE_OPTIONS, LOCAL_ZONE, dayRangeIn, zoneHint, zoneLabel } from
 import { getUserTimezone } from '../lib/supabase';
 import { CampaignList } from '../components/CampaignFilter';
 import { RECORDINGS_PAGE_SIZE, RECORDINGS_PAGE_SIZE_OPTIONS } from '../lib/constants';
+import { Skeleton } from '../components/ui/skeleton';
+import { RecordingsTableSkeleton } from '../components/skeletons/sections/RecordingsSectionSkeleton';
 
 // Formatea el motivo de fin/desconexión crudo (ej. "agent_hangup") a texto
 // legible ("Agent Hangup"): separa por _ / - / espacios y capitaliza cada
@@ -93,9 +95,6 @@ const Badge = ({ children, variant = "default", className = "" }: { children: Re
   );
 };
 
-const Skeleton = ({ className = "", ...props }) => (
-  <div className={`animate-pulse rounded-md bg-slate-200 ${className}`} {...props} />
-);
 
 
 // Componente Select simplificado
@@ -210,39 +209,6 @@ function getDuration(call: DetailedRetellCall): string {
 function formatCost(cost: number): string {
   return `$${(cost / 100).toFixed(2)}`;
 }
-
-// Componente de skeleton para las grabaciones
-const RecordingsSkeleton = () => {
-  const cols = ['w-28', 'w-12', 'w-24', 'w-24', 'w-48', 'w-16'];
-  return (
-    <div className="rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 border-b border-slate-200">
-            <tr>
-              {['Fecha', 'Duración', 'Motivo fin', 'Teléfono', 'Session ID', 'Estado'].map((h) => (
-                <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {[...Array(8)].map((_, i) => (
-              <tr key={i}>
-                {cols.map((w, j) => (
-                  <td key={j} className="px-4 py-3">
-                    <Skeleton className={`h-3.5 ${w} rounded`} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-};
 
 // Modal para rellamar usando los datos de una llamada existente
 interface RecallModalProps {
@@ -814,6 +780,15 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   const [reportProductsLoading, setReportProductsLoading] = React.useState(false);
   const [reportProductsError, setReportProductsError] = React.useState<string | null>(null);
   const [reportEdits, setReportEdits] = React.useState<Record<string, Partial<ReportProductFieldValues>>>({});
+  // Datos fijos plegables (casi no se usan y con muchos productos ocupan mucho): cerrado por
+  // defecto; se recuerda lo último que eligió el usuario en este navegador.
+  const [reportFieldsOpen, setReportFieldsOpen] = React.useState(() => {
+    try { return localStorage.getItem('report_fields_open') === '1'; } catch { return false; }
+  });
+  const toggleReportFields = () => setReportFieldsOpen((open) => {
+    try { localStorage.setItem('report_fields_open', open ? '0' : '1'); } catch { /* sin storage: solo esta vez */ }
+    return !open;
+  });
   // Texto que se está escribiendo para agregar una columna extra (variable del agente o dato del análisis)
   const [extraColumnDraft, setExtraColumnDraft] = React.useState('');
   
@@ -3055,7 +3030,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
 
           {/* Contenido principal */}
           {loadingAllCalls || loadingFilters ? (
-            <RecordingsSkeleton />
+            <RecordingsTableSkeleton />
           ) : error ? (
             <div className="py-10 text-center">
               <p className="text-red-500">Error: {error}</p>
@@ -3480,9 +3455,12 @@ export function Recordings({ onNavigate }: RecordingsProps) {
                   </CardHeader>
                   <CardContent className="p-4">
                     {loadingModalTranscript ? (
-                      <div className="flex items-center gap-2 py-6 text-slate-500 text-sm">
-                        <RefreshCw className="w-4 h-4 animate-spin text-blue-500" />
-                        Cargando transcripción...
+                      <div className="space-y-3" aria-busy="true" aria-label="Cargando">
+                        {['w-3/4', 'w-1/2', 'w-5/6', 'w-2/5', 'w-2/3'].map((w, i) => (
+                          <div key={i} className={`p-3 rounded-lg ${i % 2 ? 'bg-slate-200/60' : 'bg-slate-100'}`}>
+                            <Skeleton className={`h-3.5 ${w} bg-slate-300/60`} />
+                          </div>
+                        ))}
                       </div>
                     ) : (
                       <div className="space-y-3">
@@ -3849,19 +3827,45 @@ export function Recordings({ onNavigate }: RecordingsProps) {
 
               {exportFormat === 'reporte' && (
                 <div>
-                  <h4 className="text-md font-medium text-gray-800 mb-1">Datos fijos del reporte</h4>
-                  <p className="text-xs text-gray-500 mb-3">
-                    Uno por producto (el agente sin la versión): cada llamada lleva los de su producto. Quedan guardados para todos los que exportan de este cliente.
-                  </p>
-                  <ReportProductFields
-                    rows={reportRows}
-                    suggestions={reportSuggestions}
-                    loading={reportProductsLoading}
-                    error={reportProductsError}
-                    needsRange={exportNeedsRange}
-                    disabled={exportLoading}
-                    onChange={(key, field, value) => setReportEdits((prev) => ({ ...prev, [key]: { ...prev[key], [field]: value } }))}
-                  />
+                  <button
+                    type="button"
+                    onClick={toggleReportFields}
+                    aria-expanded={reportFieldsOpen}
+                    className="flex w-full items-center justify-between gap-3 rounded-lg text-left"
+                  >
+                    <span>
+                      <span className="flex items-center gap-1.5 text-md font-medium text-gray-800">
+                        {reportFieldsOpen ? <ChevronUp className="h-4 w-4 text-gray-500" /> : <ChevronDown className="h-4 w-4 text-gray-500" />}
+                        Datos fijos del reporte
+                      </span>
+                      {!reportFieldsOpen && !exportNeedsRange && !reportProductsError && reportRows.length > 0 && (
+                        <span className="ml-5 block text-xs text-gray-500">
+                          {reportRows.length} {reportRows.length === 1 ? 'producto' : 'productos'}
+                          {(() => {
+                            const missing = reportRows.filter((r) => !r.bot.trim()).length;
+                            return missing ? ` · ${missing} sin nombre del bot (va el nombre del agente)` : ' · todos completos';
+                          })()}
+                        </span>
+                      )}
+                    </span>
+                    <span className="shrink-0 text-xs font-medium text-blue-700">{reportFieldsOpen ? 'Ocultar' : 'Mostrar'}</span>
+                  </button>
+                  {reportFieldsOpen && (
+                    <div className="mt-2">
+                      <p className="text-xs text-gray-500 mb-3">
+                        Uno por producto (el agente sin la versión): cada llamada lleva los de su producto. Quedan guardados para todos los que exportan de este cliente.
+                      </p>
+                      <ReportProductFields
+                        rows={reportRows}
+                        suggestions={reportSuggestions}
+                        loading={reportProductsLoading}
+                        error={reportProductsError}
+                        needsRange={exportNeedsRange}
+                        disabled={exportLoading}
+                        onChange={(key, field, value) => setReportEdits((prev) => ({ ...prev, [key]: { ...prev[key], [field]: value } }))}
+                      />
+                    </div>
+                  )}
                   <p className="text-xs text-gray-500 mt-3">
                     Con miles de llamadas puede tardar hasta un minuto y medio: el análisis de cada llamada se consulta al proveedor al exportar.
                   </p>

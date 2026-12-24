@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { AgendaSlot } from '../types';
+import { Skeleton } from './ui/skeleton';
 import { createAgendaSlot, deleteAgendaSlot, fetchAgendaSlots, fetchSlotProvinces, updateAgendaSlot } from '../api';
 
 const toTimeInputValue = (value: string): string => {
@@ -706,9 +707,39 @@ export function AgendaLimitsManager() {
         )}
 
         {loading ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-10 flex items-center justify-center text-slate-500">
-            <RefreshCw className="animate-spin w-5 h-5 mr-2" />
-            Cargando límites...
+          <div className="space-y-6" aria-busy="true" aria-label="Cargando">
+            <div className="px-1">
+              <Skeleton className="h-4 w-64 max-w-full" />
+            </div>
+            {[0, 1].map((g) => (
+              <div key={g} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                <div className="p-5 border-b border-slate-100 flex flex-wrap items-center gap-4 bg-slate-50/70">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-4 w-24" />
+                  <div className="ml-auto flex items-center gap-2">
+                    <Skeleton className="h-6 w-28 rounded-full" />
+                    <Skeleton className="h-6 w-20 rounded-full" />
+                  </div>
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {[0, 1, 2].map((r) => (
+                    <div key={r} className="p-4 md:p-6 flex flex-col md:flex-row md:items-center gap-4">
+                      <div className="flex-1 space-y-2">
+                        <div className="flex items-center gap-4">
+                          <Skeleton className="h-5 w-28" />
+                          <Skeleton className="h-4 w-24" />
+                        </div>
+                        <Skeleton className="h-3 w-40" />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Skeleton className="h-9 w-24 rounded-lg" />
+                        <Skeleton className="h-9 w-24 rounded-lg" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         ) : slots.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500">

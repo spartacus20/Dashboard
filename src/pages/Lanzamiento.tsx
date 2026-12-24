@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
+import { Skeleton } from '../components/ui/skeleton';
+import { LanzamientoMetricsSkeleton } from '../components/skeletons/sections/LanzamientoSectionSkeleton';
 import { Phone, PhoneCall, PhoneOff, Link, MousePointer, Ban, RefreshCw, Calendar, TrendingUp, Globe, CalendarDays, Lock, Activity, ChevronLeft, ChevronRight, Check, ChevronDown, Download, X } from 'lucide-react';
 import { fetchLanzamientoMetricsToday, fetchLanzamientoMetricsCustom, fetchAsistenciaFunnelMetrics, fetchLanzamientoMetricsDailyRange, type DailyLanzamientoMetric } from '../api';
 import { REGION_OPTIONS, REGION_PAISES, COUNTRY_FLAGS } from '../lib/constants';
@@ -107,8 +109,9 @@ const Lanzamiento: React.FC = () => {
   const { launchEnabled } = useCallsContext();
   const [metrics, setMetrics] = useState<LanzamientoMetrics | null>(null);
   const [funnel, setFunnel] = useState<FunnelMetrics | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [loadingFunnel, setLoadingFunnel] = useState(false);
+  // Arranca cargando: la carga se dispara al montar; si arrancara en false se vería un instante el estado vacío. (el rango inicial es Hoy, que carga solo)
+  const [loading, setLoading] = useState(true);
+  const [loadingFunnel, setLoadingFunnel] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [timeRange, setTimeRange] = useState<'today' | 'custom'>('today');
   const [startDate, setStartDate] = useState<string>('');
@@ -740,12 +743,7 @@ const Lanzamiento: React.FC = () => {
 
       {/* Métricas principales */}
       {loading ? (
-        <div className="flex justify-center items-center py-12">
-          <div className="flex items-center space-x-2">
-            <RefreshCw className="animate-spin h-5 w-5 text-blue-600" />
-            <span className="text-gray-600">Cargando métricas...</span>
-          </div>
-        </div>
+        <LanzamientoMetricsSkeleton />
       ) : error ? (
         <div className="text-center py-12">
           <p className="text-red-500 mb-4">{error}</p>
@@ -766,10 +764,7 @@ const Lanzamiento: React.FC = () => {
             <CardContent>
               {timeRange === 'custom' && (loadingDaily || dailyChartData.length > 0) ? (
                 loadingDaily ? (
-                  <div className="flex items-center justify-center py-10 gap-2 text-muted-foreground">
-                    <RefreshCw className="animate-spin h-4 w-4" />
-                    <span className="text-sm">Cargando tendencia diaria...</span>
-                  </div>
+                  <Skeleton className="h-64 w-full rounded-lg" aria-busy="true" aria-label="Cargando" />
                 ) : (
                   <div className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
@@ -1133,9 +1128,10 @@ const Lanzamiento: React.FC = () => {
               </CardHeader>
               <CardContent>
                 {loadingFunnel ? (
-                  <div className="flex items-center space-x-2 py-4">
-                    <RefreshCw className="animate-spin h-4 w-4 text-blue-600" />
-                    <span className="text-gray-600 text-sm">Calculando funnel...</span>
+                  <div className="flex flex-col items-center gap-1 max-w-xl mx-auto mb-6" aria-busy="true" aria-label="Cargando">
+                    {['w-full', 'w-[92%]', 'w-[84%]'].map((w) => (
+                      <Skeleton key={w} className={`${w} h-14 rounded-lg`} />
+                    ))}
                   </div>
                 ) : (
                   <>
