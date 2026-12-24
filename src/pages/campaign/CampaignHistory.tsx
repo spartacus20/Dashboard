@@ -50,6 +50,7 @@ export function CampaignHistory({
   credits,
   reloadNonce,
   headerActions,
+  onCreditPausedChange,
 }: {
   clientId: string;
   sources: { callshift: boolean; scheduled: boolean; retell: boolean };
@@ -61,6 +62,12 @@ export function CampaignHistory({
   /** Cambia después de lanzar una campaña: recarga todo. */
   reloadNonce: number;
   headerActions?: ReactNode;
+  /**
+   * Cuántas campañas siguen pausadas por falta de créditos, confirmado con su estado real
+   * (null mientras cargan). El aviso de arriba usa esto y no la lista de créditos sola:
+   * esa lista puede traer campañas que ya terminaron o se borraron.
+   */
+  onCreditPausedChange?: (count: number | null) => void;
 }) {
   const noCredits = credits?.blocked === true;
   const pausedFor = useCallback(
@@ -164,6 +171,13 @@ export function CampaignHistory({
     ];
     return sortRows(out);
   }, [callshift.data, scheduled.data, retell.data, batchWorkspaces, workspaceNameByIndex, pausedFor]);
+
+  const sourcesLoading = callshift.loading || scheduled.loading;
+  const creditPaused = useMemo(
+    () => (sourcesLoading ? null : rows.filter((r) => r.status === 'paused' && r.statusLabel).length),
+    [rows, sourcesLoading],
+  );
+  useEffect(() => { onCreditPausedChange?.(creditPaused); }, [creditPaused, onCreditPausedChange]);
 
   const agentOptions = useMemo(() => {
     const byId = new Map<string, string>();

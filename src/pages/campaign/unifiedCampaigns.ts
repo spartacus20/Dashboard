@@ -142,6 +142,8 @@ function retellStatus(raw: string | null | undefined): UnifiedStatus {
     case 'sent':
     case 'completed':
       return 'completed';
+    // 'stopped': el lote se detuvo y no sigue (Retell no lo reanuda). Antes caía en "En curso".
+    case 'stopped':
     case 'cancelled':
     case 'canceled':
       return 'cancelled';
