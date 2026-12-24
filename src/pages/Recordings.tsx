@@ -780,6 +780,15 @@ export function Recordings({ onNavigate }: RecordingsProps) {
   const [reportProductsLoading, setReportProductsLoading] = React.useState(false);
   const [reportProductsError, setReportProductsError] = React.useState<string | null>(null);
   const [reportEdits, setReportEdits] = React.useState<Record<string, Partial<ReportProductFieldValues>>>({});
+  // Datos fijos plegables (casi no se usan y con muchos productos ocupan mucho): cerrado por
+  // defecto; se recuerda lo último que eligió el usuario en este navegador.
+  const [reportFieldsOpen, setReportFieldsOpen] = React.useState(() => {
+    try { return localStorage.getItem('report_fields_open') === '1'; } catch { return false; }
+  });
+  const toggleReportFields = () => setReportFieldsOpen((open) => {
+    try { localStorage.setItem('report_fields_open', open ? '0' : '1'); } catch { /* sin storage: solo esta vez */ }
+    return !open;
+  });
   // Texto que se está escribiendo para agregar una columna extra (variable del agente o dato del análisis)
   const [extraColumnDraft, setExtraColumnDraft] = React.useState('');
   
@@ -3818,19 +3827,45 @@ export function Recordings({ onNavigate }: RecordingsProps) {
 
               {exportFormat === 'reporte' && (
                 <div>
-                  <h4 className="text-md font-medium text-gray-800 mb-1">Datos fijos del reporte</h4>
-                  <p className="text-xs text-gray-500 mb-3">
-                    Uno por producto (el agente sin la versión): cada llamada lleva los de su producto. Quedan guardados para todos los que exportan de este cliente.
-                  </p>
-                  <ReportProductFields
-                    rows={reportRows}
-                    suggestions={reportSuggestions}
-                    loading={reportProductsLoading}
-                    error={reportProductsError}
-                    needsRange={exportNeedsRange}
-                    disabled={exportLoading}
-                    onChange={(key, field, value) => setReportEdits((prev) => ({ ...prev, [key]: { ...prev[key], [field]: value } }))}
-                  />
+                  <button
+                    type="button"
+                    onClick={toggleReportFields}
+                    aria-expanded={reportFieldsOpen}
+                    className="flex w-full items-center justify-between gap-3 rounded-lg text-left"
+                  >
+                    <span>
+                      <span className="flex items-center gap-1.5 text-md font-medium text-gray-800">
+                        {reportFieldsOpen ? <ChevronUp className="h-4 w-4 text-gray-500" /> : <ChevronDown className="h-4 w-4 text-gray-500" />}
+                        Datos fijos del reporte
+                      </span>
+                      {!reportFieldsOpen && !exportNeedsRange && !reportProductsError && reportRows.length > 0 && (
+                        <span className="ml-5 block text-xs text-gray-500">
+                          {reportRows.length} {reportRows.length === 1 ? 'producto' : 'productos'}
+                          {(() => {
+                            const missing = reportRows.filter((r) => !r.bot.trim()).length;
+                            return missing ? ` · ${missing} sin nombre del bot (va el nombre del agente)` : ' · todos completos';
+                          })()}
+                        </span>
+                      )}
+                    </span>
+                    <span className="shrink-0 text-xs font-medium text-blue-700">{reportFieldsOpen ? 'Ocultar' : 'Mostrar'}</span>
+                  </button>
+                  {reportFieldsOpen && (
+                    <div className="mt-2">
+                      <p className="text-xs text-gray-500 mb-3">
+                        Uno por producto (el agente sin la versión): cada llamada lleva los de su producto. Quedan guardados para todos los que exportan de este cliente.
+                      </p>
+                      <ReportProductFields
+                        rows={reportRows}
+                        suggestions={reportSuggestions}
+                        loading={reportProductsLoading}
+                        error={reportProductsError}
+                        needsRange={exportNeedsRange}
+                        disabled={exportLoading}
+                        onChange={(key, field, value) => setReportEdits((prev) => ({ ...prev, [key]: { ...prev[key], [field]: value } }))}
+                      />
+                    </div>
+                  )}
                   <p className="text-xs text-gray-500 mt-3">
                     Con miles de llamadas puede tardar hasta un minuto y medio: el análisis de cada llamada se consulta al proveedor al exportar.
                   </p>

@@ -6,6 +6,8 @@ import { authedFetch } from './http';
 
 export type PhraseProvider = 'retell' | 'callshift';
 export type PhraseField = 'human' | 'screener' | 'opening';
+/** Lo que anota el historial: una frase o el nombre del agente. */
+export type ChangeField = PhraseField | 'name';
 
 export interface AgentPhraseField {
   field: PhraseField;
@@ -59,7 +61,7 @@ export interface AgentPhraseChange {
   agent_name: string;
   code: string | null;
   label: string | null;
-  field: PhraseField;
+  field: ChangeField;
   field_label: string;
   old_value: string;
   new_value: string;
@@ -70,7 +72,7 @@ export interface AgentPhraseChange {
 }
 
 export interface ApplyPhraseResult {
-  field: PhraseField;
+  field: ChangeField;
   label: string;
   old_value: string;
   value: string;
@@ -131,6 +133,30 @@ export async function applyAgentPhrase(
   body: { field: PhraseField; expected: string; value: string },
 ): Promise<ApplyPhraseResult> {
   const res = await authedFetch(agentPath(clientId, agent), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return parse(res);
+}
+
+export interface RenameAgentResult {
+  field: 'name';
+  old_value: string;
+  value: string;
+  /** Si los datos fijos del reporte del nombre viejo se copiaron al nuevo. */
+  report_fields_carried: boolean;
+  change_id: number | null;
+  warning: string | null;
+}
+
+/** Cambia el nombre del agente. expected = el nombre que se estaba viendo (si cambió, error "stale"). */
+export async function renameAgent(
+  clientId: string,
+  agent: { provider: PhraseProvider; agent_id: string },
+  body: { name: string; expected: string },
+): Promise<RenameAgentResult> {
+  const res = await authedFetch(`${agentPath(clientId, agent)}/name`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
