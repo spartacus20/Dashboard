@@ -12,6 +12,7 @@ import {
   fetchAgentPhrase,
   fetchAgentPhraseChanges,
   fetchAgentPhrases,
+  renameAgent,
   revertAgentPhraseChange,
 } from "../services/api/agentPhrases";
 import { Skeleton, SkeletonTableRows } from "../components/ui/skeleton";
@@ -149,6 +150,71 @@ function PhraseEditor({ field, saving, onSave }: {
   );
 }
 
+// ── Nombre del agente ────────────────────────────────────────────────────────
+
+const NAME_MAX = 50;
+
+function NameEditor({ title, name, saving, onSave }: {
+  /** Lo que se muestra (código del catálogo o nombre). */
+  title: string;
+  /** Nombre actual del agente; null mientras no se leyó (no se puede editar). */
+  name: string | null;
+  saving: boolean;
+  onSave: (value: string) => Promise<boolean>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(name ?? "");
+  useEffect(() => { setDraft(name ?? ""); }, [name]);
+
+  const clean = draft.replace(/\s+/g, " ").trim();
+  const problem = clean.length > NAME_MAX ? `Hasta ${NAME_MAX} caracteres.` : /[<>"]/.test(clean) ? "Sin comillas ni los signos < >." : "";
+  const canSave = !!clean && !problem && clean !== name && !saving;
+  const submit = async () => { if (canSave && await onSave(clean)) setEditing(false); };
+  const cancel = () => { setDraft(name ?? ""); setEditing(false); };
+
+  if (!editing) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        {title}
+        {name !== null && (
+          <button
+            onClick={() => { setDraft(name); setEditing(true); }}
+            className="p-1 rounded-md text-gray-400 hover:text-blue-700 hover:bg-blue-50 transition-colors"
+            aria-label="Cambiar el nombre"
+            title="Cambiar el nombre"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </span>
+    );
+  }
+  return (
+    <span className="block mt-1">
+      <span className="flex flex-wrap items-center gap-2">
+        <input
+          autoFocus
+          aria-label="Nombre del agente"
+          value={draft}
+          maxLength={NAME_MAX + 10}
+          disabled={saving}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") cancel(); }}
+          className="w-72 rounded-lg border border-blue-400 bg-white px-3 py-1.5 text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-blue-400/30"
+        />
+        <button className={btnOutline} onClick={cancel} disabled={saving}>Cancelar</button>
+        <button className={btnPrimary} onClick={submit} disabled={!canSave}>
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+          Guardar
+        </button>
+      </span>
+      <span className={`block mt-1 text-xs ${problem ? "text-red-600" : "text-gray-500"}`}>
+        {problem || "Las llamadas nuevas salen con este nombre; las anteriores quedan con el de antes."}
+      </span>
+    </span>
+  );
+}
+
 // ── Historial del agente ─────────────────────────────────────────────────────
 
 function HistoryModal({ agentTitle, changes, loading, revertingId, onRevert, onClose }: {
@@ -195,7 +261,7 @@ function HistoryModal({ agentTitle, changes, loading, revertingId, onRevert, onC
           <thead>
             <tr className="bg-[#0d3060] text-white text-xs uppercase tracking-wider">
               <th className="px-5 py-3 text-left font-semibold">Cuándo</th>
-              <th className="px-5 py-3 text-left font-semibold">Frase</th>
+              <th className="px-5 py-3 text-left font-semibold">Cambio</th>
               <th className="px-5 py-3 text-left font-semibold">Antes → Después</th>
               <th className="px-5 py-3 text-left font-semibold">Quién</th>
               <th className="px-5 py-3 w-32" />
@@ -205,7 +271,7 @@ function HistoryModal({ agentTitle, changes, loading, revertingId, onRevert, onC
             {loading && !changes.length ? (
               <SkeletonTableRows rows={3} cols={5} />
             ) : !changes.length ? (
-              <tr><td colSpan={5} className="py-10 text-center text-sm text-gray-400">Todavía no se cambió ninguna frase de este agente.</td></tr>
+              <tr><td colSpan={5} className="py-10 text-center text-sm text-gray-400">Todavía no hay cambios en este agente.</td></tr>
             ) : changes.map((c, idx) => (
               <tr key={c.id} className={`border-b border-gray-100 align-top ${idx % 2 === 0 ? "bg-white" : "bg-gray-50/50"}`}>
                 <td className="whitespace-nowrap px-5 py-3 text-gray-600">{dateTime(c.changed_at)}</td>
@@ -257,6 +323,7 @@ export function FrasesAgentes() {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [savingField, setSavingField] = useState<string | null>(null);
+  const [savingName, setSavingName] = useState(false);
   const [changes, setChanges] = useState<AgentPhraseChange[]>([]);
   const [loadingChanges, setLoadingChanges] = useState(false);
   const [revertingId, setRevertingId] = useState<number | null>(null);
@@ -331,6 +398,36 @@ export function FrasesAgentes() {
     }
   };
 
+  // Nombre nuevo en pantalla: el backend también pone el código del catálogo (el título) igual al nombre.
+  const setName = (name: string) => {
+    const renamed = <T extends { name: string; code: string }>(a: T): T => ({ ...a, name, code: a.code ? name : a.code });
+    setDetail((d) => d && renamed(d));
+    if (selected) {
+      setSelected((s) => s && renamed(s));
+      setAgents((prev) => prev.map((a) => (keyOf(a) !== keyOf(selected) ? a : renamed(a))));
+    }
+  };
+
+  const rename = async (name: string): Promise<boolean> => {
+    if (!clientId || !selected || !detail) return false;
+    setSavingName(true);
+    try {
+      const r = await renameAgent(clientId, selected, { name, expected: detail.name });
+      setName(r.value);
+      toast.success(`Listo: el agente ahora se llama ${r.value}.`);
+      if (r.report_fields_carried) toast.info("Los datos fijos del reporte pasaron al nombre nuevo.");
+      if (r.warning) toast.warning(r.warning);
+      loadChanges(selected);
+      return true;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo cambiar el nombre.");
+      if (e instanceof AgentPhraseError && e.code === "stale") loadDetail(selected);
+      return false;
+    } finally {
+      setSavingName(false);
+    }
+  };
+
   const save = async (field: AgentPhraseField, value: string): Promise<boolean> => {
     if (!clientId || !selected || field.value === null) return false;
     setSavingField(field.field);
@@ -352,12 +449,13 @@ export function FrasesAgentes() {
 
   const revert = async (c: AgentPhraseChange) => {
     if (!clientId || !selected) return;
-    if (!window.confirm(`¿Volver a la frase anterior?\n\n"${c.old_value}"`)) return;
+    const isName = c.field === "name";
+    if (!window.confirm(`¿Volver ${isName ? "al nombre anterior" : "a la frase anterior"}?\n\n"${c.old_value}"`)) return;
     setRevertingId(c.id);
     try {
       const r = await revertAgentPhraseChange(clientId, c.id);
-      setFieldValue(c.field, r.value);
-      toast.success("Listo: volvió la frase anterior.");
+      if (isName) setName(r.value); else setFieldValue(c.field, r.value);
+      toast.success(isName ? "Listo: volvió el nombre anterior." : "Listo: volvió la frase anterior.");
       loadChanges(selected);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "No se pudo deshacer.");
@@ -389,9 +487,11 @@ export function FrasesAgentes() {
         )}
         <div>
           <h1 className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-700 to-indigo-800">Agentes</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
-            {selected ? title(selected) : "Selecciona un agente para editar lo que dice al empezar la llamada"}
-          </p>
+          <div className="text-sm text-gray-500 mt-0.5">
+            {selected
+              ? <NameEditor title={title(selected)} name={detail?.name ?? null} saving={savingName} onSave={rename} />
+              : "Selecciona un agente para editar lo que dice al empezar la llamada"}
+          </div>
         </div>
       </div>
       <div className="flex items-center gap-2">
