@@ -84,7 +84,7 @@ export function NewCampaignPicker({
           if (!alive) return;
           const agents = (list || [])
             .filter((a) => a.agent_id)
-            .map((a) => ({ id: a.agent_id, name: (a.agent_name || '').trim() || a.agent_id }));
+            .map((a) => ({ id: a.agent_id, name: (a.agent_name || '').trim() || 'Agente sin nombre' }));
           setNativeAgents((prev) => ({ ...prev, [i]: { loading: false, error: null, agents } }));
         })
         .catch((err) => {
@@ -130,7 +130,7 @@ export function NewCampaignPicker({
           error: null,
           items: (w.agents ?? []).map((a) => ({
             key: `ws:${w.id}:${a.retell_agent_id}`,
-            choice: { provider: 'retell', route: 'scheduled', workspaceId: w.id, agentId: a.retell_agent_id, agentName: a.name || a.retell_agent_id },
+            choice: { provider: 'retell', route: 'scheduled', workspaceId: w.id, agentId: a.retell_agent_id, agentName: a.name || 'Agente sin nombre' },
             detail: workspaces.length > 1 ? w.name : undefined,
           })),
         });

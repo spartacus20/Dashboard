@@ -5,7 +5,7 @@ import {
 } from '../../services/api/callshift';
 import { translateDisconnectionReason } from '../../lib/chartUtils';
 import { Skeleton } from '../../components/ui/skeleton';
-import { PROVIDER_BADGE, PROVIDER_LABEL, STATUS_META, UnifiedStatus, formatDateTime } from './unifiedCampaigns';
+import { STATUS_META, UnifiedStatus, formatDateTime } from './unifiedCampaigns';
 
 // Detalle de una campaña de CallShift. Arriba, lo que informa CallShift (contactos,
 // llamadas hechas, contestadas, cola); abajo, el desglose de resultados según las
@@ -101,7 +101,6 @@ export function CallshiftCampaignDetailModal({
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-base font-bold text-slate-800 leading-tight">{campaign.name || campaign.campaign_id}</h3>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${PROVIDER_BADGE.callshift}`}>{PROVIDER_LABEL.callshift}</span>
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${st.cls}`}>{statusLabel ?? st.label}</span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5 font-mono break-all">{campaign.campaign_id}</p>

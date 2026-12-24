@@ -21,9 +21,9 @@ import { BatchCampaignDetailModal } from './BatchCampaignDetailModal';
 import { RetellBatchDetailModal } from './RetellBatchDetailModal';
 import { CallshiftCampaignDetailModal } from './CallshiftCampaignDetailModal';
 import {
-  DATE_PRESETS, DatePreset, PROVIDER_BADGE, PROVIDER_LABEL, RetellBatchWithWorkspace, STATUS_META,
+  DATE_PRESETS, DatePreset, RetellBatchWithWorkspace, STATUS_META,
   STATUS_ORDER, UnifiedRow, UnifiedStatus, dateRange, formatDateTime, fromCallshift, fromRetellBatch,
-  fromScheduled, providerOf, sortRows,
+  fromScheduled, sortRows,
 } from './unifiedCampaigns';
 
 // Historial único de campañas: CallShift, campañas programadas y lotes de Retell en
@@ -181,7 +181,7 @@ export function CampaignHistory({
 
   const agentOptions = useMemo(() => {
     const byId = new Map<string, string>();
-    rows.forEach((r) => { if (r.agentId && !byId.has(r.agentId)) byId.set(r.agentId, r.agentName || r.agentId); });
+    rows.forEach((r) => { if (r.agentId && !byId.has(r.agentId)) byId.set(r.agentId, r.agentName || 'Agente sin nombre'); });
     return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   }, [rows]);
 
@@ -235,9 +235,10 @@ export function CampaignHistory({
 
   const loading = callshift.loading || scheduled.loading || retell.loading;
   const sourceErrors = [
-    callshift.error && `campañas de ${PROVIDER_LABEL.callshift}: ${callshift.error}`,
+    // Sin el nombre del proveedor: el cliente no lo ve.
+    callshift.error && `campañas: ${callshift.error}`,
     scheduled.error && `campañas programadas: ${scheduled.error}`,
-    retell.error && `lotes de ${PROVIDER_LABEL.retell}: ${retell.error}`,
+    retell.error && 'lotes: no se pudieron cargar. Probá de nuevo en un rato.',
   ].filter(Boolean) as string[];
 
   // ── Acciones ─────────────────────────────────────────────────────────────
@@ -455,7 +456,6 @@ export function CampaignHistory({
           <div className="grid gap-3">
             {pageRows.map((r) => {
               const st = STATUS_META[r.status];
-              const provider = providerOf(r.source);
               const pct = r.total && r.done !== null ? Math.min(100, Math.round((r.done / r.total) * 100)) : null;
               return (
                 <div
@@ -468,9 +468,6 @@ export function CampaignHistory({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-semibold text-slate-900 truncate max-w-full">{r.name}</p>
-                        <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${PROVIDER_BADGE[provider]}`}>
-                          {PROVIDER_LABEL[provider]}
-                        </span>
                         <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${st.cls}`}>
                           {r.statusLabel ?? st.label}
                         </span>
