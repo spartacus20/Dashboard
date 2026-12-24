@@ -202,12 +202,12 @@ export function CampaignPartCard({
               ) : syncing ? (
                 <p className="text-xs text-blue-600 mt-1 flex items-center gap-1.5">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Importando los números de este workspace desde Retell...
+                  Importando los números de este workspace...
                 </p>
               ) : (
                 <p className="text-xs text-amber-600 mt-1 flex items-center gap-1">
                   <AlertCircle className="w-3.5 h-3.5" />
-                  Este workspace no tiene números en Retell (o falló la importación — reintentá eligiéndolo de nuevo).
+                  Este workspace no tiene números (o falló la importación — reintentá eligiéndolo de nuevo).
                 </p>
               )}
             </div>
@@ -340,10 +340,10 @@ export function CampaignPartCard({
                   />
                   <p className="text-xs text-slate-500 mt-1">
                     {!part.workspaceId
-                      ? 'Elegí un workspace para ver el límite de su cuenta de Retell.'
+                      ? 'Elegí un workspace para ver el límite de llamadas de su cuenta.'
                       : concurrency
                         ? <>La cuenta de este workspace permite <b>{concurrency.limit}</b> llamadas simultáneas ({concurrency.current} en uso ahora). El sistema nunca supera ese techo; acá podés bajarlo solo para esta campaña.</>
-                        : 'Consultando el límite de la cuenta de Retell...'}
+                        : 'Consultando el límite de llamadas de la cuenta...'}
                   </p>
                 </div>
 

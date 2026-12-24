@@ -7,6 +7,7 @@ import { STATUS_META, UnifiedStatus, type RetellBatchWithWorkspace } from './uni
 
 // Detalle de un lote nativo de Retell (antes vivía dentro de Campaign.tsx).
 // El agente no viene en la lista de lotes: se pide al abrir el detalle.
+// Sin ids del proveedor a la vista (batch_call_…, agent_…): el cliente no ve la plataforma.
 export function RetellBatchDetailModal({
   clientId,
   batch,
@@ -47,10 +48,9 @@ export function RetellBatchDetailModal({
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-base font-bold text-slate-800 leading-tight">{batch.name || batch.batch_call_id}</h3>
+                <h3 className="text-base font-bold text-slate-800 leading-tight">{batch.name || 'Lote sin nombre'}</h3>
                 <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${st.cls}`}>{st.label}</span>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5 font-mono">{batch.batch_call_id}</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 transition-colors shrink-0">
@@ -105,13 +105,9 @@ export function RetellBatchDetailModal({
           {agent === undefined ? (
             <div className="space-y-1.5" aria-busy="true" aria-label="Cargando">
               <Skeleton className="h-4 w-40" />
-              <Skeleton className="h-3 w-64 max-w-full" />
             </div>
-          ) : agent.agent_id ? (
-            <div>
-              {agent.agent_name && <p className="text-sm font-semibold text-slate-700 mb-0.5">{agent.agent_name}</p>}
-              <p className="text-xs font-mono text-slate-400 break-all">{agent.agent_id}</p>
-            </div>
+          ) : agent.agent_name ? (
+            <p className="text-sm font-semibold text-slate-700">{agent.agent_name}</p>
           ) : (
             <p className="text-sm text-slate-400">—</p>
           )}
