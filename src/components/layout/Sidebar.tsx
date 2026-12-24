@@ -31,6 +31,7 @@ import {
 import { useCallsContext } from "../../context/CallsContext";
 import { useCredits } from "../../hooks/useCredits";
 import { useAuth } from "../../context/AuthContext";
+import { hasRetellKey } from "../../lib/constants";
 import {
   hasLaunchPermissions,
   canAccess,
@@ -346,15 +347,12 @@ export function Sidebar({
     setIsMobileMenuOpen(false);
   };
 
-  // Truncar la API key para mostrarla de forma segura
+  // El backend ya no manda las keys (solo referencias opacas por workspace): se
+  // muestra cuántas hay, nunca un pedazo de la key.
   const getApiKeyDisplay = () => {
-    if (apiKeyTest && apiKeyTest.length > 0) {
-      return `${apiKeyTest.length} API key${apiKeyTest.length > 1 ? "s" : ""} configurada${apiKeyTest.length > 1 ? "s" : ""}`;
-    } else if (apiKey) {
-      return `${apiKey.substring(0, 6)}...${apiKey.substring(apiKey.length - 4)}`;
-    } else {
-      return "No configurada";
-    }
+    const count = apiKeyTest && apiKeyTest.length > 0 ? apiKeyTest.length : hasRetellKey(apiKey) ? 1 : 0;
+    if (count === 0) return "No configurada";
+    return `${count} configurada${count > 1 ? "s" : ""}`;
   };
 
   const truncatedApiKey = getApiKeyDisplay();
