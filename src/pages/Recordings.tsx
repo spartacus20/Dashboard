@@ -29,7 +29,8 @@ const END_REASON_ACRONYMS = new Set(['llm', 'api', 'ivr', 'sip', 'dtmf', 'tts', 
 const timeOfIso = (iso: string): string => iso.split('T')[1]?.slice(0, 5) ?? '';
 
 // Columnas del reporte por llamada (mismas keys que services/callReport.js del backend).
-// Las primeras 16 son las del reporte original de gedco; las opcionales arrancan sin marcar.
+// Las primeras 16 son las del reporte original de gedco, más Corte_Llamada y Silencio_Interaccion
+// (pedidas el 29/12/2026); las opcionales arrancan sin marcar.
 const REPORT_COLUMNS: { key: string; label: string; optional?: boolean }[] = [
   { key: 'bot', label: 'Nombre del Bot' },
   { key: 'vertical', label: 'Vertical' },
@@ -47,11 +48,18 @@ const REPORT_COLUMNS: { key: string; label: string; optional?: boolean }[] = [
   { key: 'contestador', label: 'Tipo_Contestador' },
   { key: 'humano', label: 'Humano_Confirmado' },
   { key: 'oferta', label: 'Oferta_Entregada' },
+  { key: 'corte', label: 'Corte_Llamada' },
+  { key: 'interaccion', label: 'Silencio_Interaccion' },
   { key: 'agent', label: 'Agente', optional: true },
   { key: 'summary', label: 'Resumen', optional: true },
   { key: 'recording', label: 'Grabación', optional: true },
+  { key: 'ended_reason', label: 'Motivo_Corte_Proveedor', optional: true },
 ];
 const DEFAULT_REPORT_COLUMNS = REPORT_COLUMNS.filter((c) => !c.optional).map((c) => c.key);
+// Columnas que existían antes de guardar `seen` junto con lo elegido: con eso se sabe cuáles
+// se agregaron después, que entran marcadas aunque el cliente ya tuviera su selección guardada.
+const LEGACY_REPORT_KEYS = ['bot', 'vertical', 'campaign', 'date', 'time', 'code', 'phone', 'seconds', 'estado', 'motivo',
+  'product', 'message', 'call_id', 'contestador', 'humano', 'oferta', 'agent', 'summary', 'recording'];
 // oneSheet: todas las campañas en una hoja (por defecto); si no, una hoja por campaña.
 type ReportFields = { bot: string; vertical: string; message: string; columns: string[]; extra: string[]; oneSheet: boolean };
 const defaultReportFields = (): ReportFields => ({ bot: '', vertical: '', message: '1', columns: DEFAULT_REPORT_COLUMNS, extra: [], oneSheet: true });
@@ -1619,10 +1627,16 @@ export function Recordings({ onNavigate }: RecordingsProps) {
         setReportFields(base);
       } else {
         const known = new Set(REPORT_COLUMNS.map((c) => c.key));
+        const seen = new Set<string>(Array.isArray(saved.seen) ? saved.seen.map(String) : LEGACY_REPORT_KEYS);
+        const added = DEFAULT_REPORT_COLUMNS.filter((k) => !seen.has(k));
+        const savedFields = { ...saved };
+        delete savedFields.seen;
         setReportFields({
           ...base,
-          ...saved,
-          columns: Array.isArray(saved.columns) ? saved.columns.filter((k: unknown) => known.has(String(k))) : base.columns,
+          ...savedFields,
+          columns: Array.isArray(saved.columns)
+            ? [...new Set([...saved.columns.map(String).filter((k: string) => known.has(k)), ...added])]
+            : base.columns,
           extra: Array.isArray(saved.extra) ? saved.extra.map(String) : [],
           oneSheet: saved.oneSheet !== false,
         });
@@ -1780,7 +1794,7 @@ export function Recordings({ onNavigate }: RecordingsProps) {
       if (isReport) {
         // Mismos filtros; las columnas y los datos del proveedor los decide el backend.
         const { columns: _columns, include_dynamic_variables: _vars, include_post_call_analysis: _analysis, ...filters } = params;
-        try { localStorage.setItem(reportFieldsKey, JSON.stringify(reportFields)); } catch { /* sin almacenamiento */ }
+        try { localStorage.setItem(reportFieldsKey, JSON.stringify({ ...reportFields, seen: REPORT_COLUMNS.map((c) => c.key) })); } catch { /* sin almacenamiento */ }
         // Las columnas van en el orden del reporte, no en el que se fueron marcando.
         const columns = REPORT_COLUMNS.map((c) => c.key).filter((k) => reportFields.columns.includes(k));
         // Datos fijos por producto: se guardan para la próxima (para todos los del cliente) y van
